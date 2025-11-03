@@ -6,8 +6,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class TourPackage2306219575BeApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(TourPackage2306219575BeApplication.class, args);
-	}
-
+    public static void main(String[] args) {
+        SpringApplication.run(TourPackage2306219575BeApplication.class, args);
+    }
 }

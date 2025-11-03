@@ -1,0 +1,18 @@
+package apap.ti._5.tour_package_2306219575_be.repository;
+
+import apap.ti._5.tour_package_2306219575_be.model.Package;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.stereotype.Repository;
+import org.springframework.data.repository.query.Param;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+@Repository
+public interface PackageDb extends JpaRepository<Package, String> {
+    @Query("SELECT COUNT(p) FROM Package p WHERE p.userId = ?1")
+    Long countByUserId(String userId);
+}

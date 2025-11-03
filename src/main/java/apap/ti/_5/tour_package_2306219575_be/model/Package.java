@@ -16,32 +16,25 @@ import java.util.List;
 @Entity
 @Table(name = "package")
 public class Package {
-    
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", nullable = false)
     private String id;
-    
-    @Column(nullable = false)
-    private String userId;
-    
-    @Column(nullable = false)
+
+    @Column(name = "package_name", nullable = false)
     private String packageName;
-    
-    @Column(nullable = false)
-    private int quota;
-    
-    @Column(nullable = false)
-    private Long price;
-    
-    @Column(nullable = false)
-    private String status;
-    
-    @Column(nullable = false)
+
+    @Column(name = "user_id", nullable = false)
+    private String userId;
+
+    @Column(name = "quota", nullable = false)
+    private Integer quota;
+
+    @Column(name = "start_date", nullable = false)
     private LocalDateTime startDate;
-    
-    @Column(nullable = false)
+
+    @Column(name = "end_date", nullable = false)
     private LocalDateTime endDate;
-    
-    @OneToMany(mappedBy = "packageEntity", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    private List<Plan> plans;
+
+    @OneToMany(mappedBy = "packageEntity", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Plan> listPlan;
 }
