@@ -15,4 +15,8 @@ import java.util.UUID;
 public interface PackageDb extends JpaRepository<Package, String> {
     @Query("SELECT COUNT(p) FROM Package p WHERE p.userId = ?1")
     Long countByUserId(String userId);
+    
+    // Fetch package with plans and activities for detail
+    @Query("SELECT p FROM Package p LEFT JOIN FETCH p.listPlan WHERE p.id = ?1")
+    Optional<Package> findByIdWithPlans(String id);
 }
