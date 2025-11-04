@@ -35,6 +35,22 @@ public class Package {
     @Column(name = "end_date", nullable = false)
     private LocalDateTime endDate;
 
+    @Column(name = "status", nullable = false)
+    @Builder.Default
+    private String status = "Pending";
+
     @OneToMany(mappedBy = "packageEntity", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Plan> listPlan;
+
+    // Callback untuk memastikan waktu akurat hingga menit sebelum persist
+    @PrePersist
+    @PreUpdate
+    private void ensureMinutePrecision() {
+        if (this.startDate != null) {
+            this.startDate = this.startDate.withSecond(0).withNano(0);
+        }
+        if (this.endDate != null) {
+            this.endDate = this.endDate.withSecond(0).withNano(0);
+        }
+    }
 }

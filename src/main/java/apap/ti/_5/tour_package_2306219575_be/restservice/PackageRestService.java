@@ -1,14 +1,15 @@
 package apap.ti._5.tour_package_2306219575_be.restservice;
 
-import java.util.List;
-
 import apap.ti._5.tour_package_2306219575_be.model.Package;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.packagedto.CreatePackageRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.packagedto.PackageDetailResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.packagedto.PackageResponseDTO;
 
+import java.util.List;
+
 public interface PackageRestService {
     Package createPackage(CreatePackageRequestDTO requestDTO);
     List<PackageResponseDTO> getAllPackages();
     PackageDetailResponseDTO getPackageById(String id);
+    Package deletePackage(String id);
 }

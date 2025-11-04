@@ -7,6 +7,11 @@ spring:
       filter:
         enabled: true
 
+  datasource:
+    url: jdbc:postgresql://localhost:35001/tour-package-dev
+    username: tour-package-dev
+    password: CLI-825.2025X
+
   profiles:
     active: 'dev'
 

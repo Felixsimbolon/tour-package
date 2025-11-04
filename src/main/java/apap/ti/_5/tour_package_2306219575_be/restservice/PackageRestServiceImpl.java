@@ -148,5 +148,39 @@ public class PackageRestServiceImpl implements PackageRestService {
         dto.setTotalPrice(totalPrice);
         
         return dto;
+    }    @Override
+    public Package deletePackage(String id) {
+        Package pkg = packageDb.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Package not found with id: " + id));
+
+        // Validasi: hanya bisa delete jika status Pending
+        if (!"Pending".equals(pkg.getStatus())) {
+            throw new IllegalArgumentException("Only packages with status 'Pending' can be deleted");
+        }
+
+        // Validasi: hanya bisa delete jika OrderedQuantity = 0 (tidak ada plan yang terorder)
+        long orderedQuantity = pkg.getListPlan() != null ? pkg.getListPlan().size() : 0;
+        if (orderedQuantity > 0) {
+            throw new IllegalArgumentException("Cannot delete package. Package has associated plans.");
+        }
+
+        // Soft delete: ubah status jadi "Deleted"
+        pkg.setStatus("Deleted");
+        return packageDb.save(pkg);
     }
+
+    // private Long calculateTotalPrice(Package pkg) {
+    //     if (pkg.getListPlan() == null || pkg.getListPlan().isEmpty()) {
+    //         return 0L;
+    //     }
+    //     Long totalPrice = 0L;
+    //     for (Plan plan : pkg.getListPlan()) {
+    //         for(Activity activity : plan.get()) {
+    //             totalPrice += activity.getPrice();
+    //         }
+    //     }
+    //     return totalPrice;
+
+        
+    // }
 }
