@@ -2,6 +2,7 @@ package apap.ti._5.tour_package_2306219575_be.restservice;
 
 import apap.ti._5.tour_package_2306219575_be.model.Package;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.packagedto.CreatePackageRequestDTO;
+import apap.ti._5.tour_package_2306219575_be.restdto.request.packagedto.UpdatePackageRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.packagedto.PackageDetailResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.packagedto.PackageResponseDTO;
 
@@ -12,4 +13,5 @@ public interface PackageRestService {
     List<PackageResponseDTO> getAllPackages();
     PackageDetailResponseDTO getPackageById(String id);
     Package deletePackage(String id);
+    Package updatePackage(String id, UpdatePackageRequestDTO requestDTO);
 }

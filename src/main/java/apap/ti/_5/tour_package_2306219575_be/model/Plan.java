@@ -29,27 +29,39 @@ public class Plan {
     @Column(nullable = false)
     private String planName;
     
+    @Column(name = "activity_type", nullable = false)
+    private String activityType;
+    
     @Column(nullable = false)
     private Long price;
     
-    @Column(nullable = false)
-    private String activityType;
+    @Column(name = "start_date", nullable = false)
+    private LocalDateTime startDate;
+    
+    @Column(name = "end_date", nullable = false)
+    private LocalDateTime endDate;
+    
+    @Column(name = "start_location", nullable = false)
+    private String startLocation;
+    
+    @Column(name = "end_location", nullable = false)
+    private String endLocation;
     
     @Column(nullable = false)
     private String status;
     
-    @Column(nullable = false)
-    private LocalDateTime startDate;
-    
-    @Column(nullable = false)
-    private LocalDateTime endDate;
-    
-    @Column(nullable = false)
-    private String startLocation;
-    
-    @Column(nullable = false)
-    private String endLocation;
-    
-    @OneToMany(mappedBy = "plan", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @OneToMany(mappedBy = "plan", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderedQuantity> orderedQuantities;
+    
+    // Callback untuk memastikan waktu akurat hingga menit sebelum persist
+    @PrePersist
+    @PreUpdate
+    private void ensureMinutePrecision() {
+        if (this.startDate != null) {
+            this.startDate = this.startDate.withSecond(0).withNano(0);
+        }
+        if (this.endDate != null) {
+            this.endDate = this.endDate.withSecond(0).withNano(0);
+        }
+    }
 }

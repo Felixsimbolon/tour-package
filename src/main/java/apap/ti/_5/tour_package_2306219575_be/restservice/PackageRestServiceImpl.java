@@ -5,6 +5,7 @@ import apap.ti._5.tour_package_2306219575_be.model.Plan;
 import apap.ti._5.tour_package_2306219575_be.model.Activity;
 import apap.ti._5.tour_package_2306219575_be.repository.PackageDb;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.packagedto.CreatePackageRequestDTO;
+import apap.ti._5.tour_package_2306219575_be.restdto.request.packagedto.UpdatePackageRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.*;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.activity.ActivityResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.packagedto.PackageDetailResponseDTO;
@@ -29,7 +30,28 @@ public class PackageRestServiceImpl implements PackageRestService {
     @Override
     @Transactional
     public Package createPackage(CreatePackageRequestDTO requestDTO) {
-        // ...existing code...
+        // Validasi input tidak boleh null
+        if (requestDTO.getPackageName() == null || requestDTO.getPackageName().trim().isEmpty()) {
+            throw new IllegalArgumentException("Package name is required");
+        }
+        
+        if (requestDTO.getUserId() == null || requestDTO.getUserId().trim().isEmpty()) {
+            throw new IllegalArgumentException("User ID is required");
+        }
+        
+        if (requestDTO.getQuota() == null || requestDTO.getQuota() <= 0) {
+            throw new IllegalArgumentException("Quota must be greater than 0");
+        }
+        
+        if (requestDTO.getStartDate() == null) {
+            throw new IllegalArgumentException("Start date is required");
+        }
+        
+        if (requestDTO.getEndDate() == null) {
+            throw new IllegalArgumentException("End date is required");
+        }
+        
+        // Validasi end date tidak boleh lebih awal dari start date
         if (requestDTO.getEndDate().isBefore(requestDTO.getStartDate())) {
             throw new IllegalArgumentException("End date cannot be before start date");
         }
@@ -43,6 +65,7 @@ public class PackageRestServiceImpl implements PackageRestService {
         newPackage.setQuota(requestDTO.getQuota());
         newPackage.setStartDate(requestDTO.getStartDate());
         newPackage.setEndDate(requestDTO.getEndDate());
+        newPackage.setStatus("Pending");
 
         return packageDb.save(newPackage);
     }
@@ -50,7 +73,12 @@ public class PackageRestServiceImpl implements PackageRestService {
     @Override
     @Transactional(readOnly = true)
     public List<PackageResponseDTO> getAllPackages() {
-        List<Package> packages = packageDb.findAll();
+        List<Package> packages = packageDb.findAllNotDeleted();
+        
+        if (packages.isEmpty()) {
+            throw new IllegalArgumentException("No packages found");
+        }
+        
         return packages.stream()
                 .map(this::convertToPackageResponseDTO)
                 .collect(Collectors.toList());
@@ -59,10 +87,32 @@ public class PackageRestServiceImpl implements PackageRestService {
     @Override
     @Transactional(readOnly = true)
     public PackageDetailResponseDTO getPackageById(String id) {
-        Package packageEntity = packageDb.findByIdWithPlans(id)
+        Package packageEntity = packageDb.findByIdWithPlansNotDeleted(id)
                 .orElseThrow(() -> new IllegalArgumentException("Package not found with id: " + id));
         
         return convertToPackageDetailResponseDTO(packageEntity);
+    }
+
+    @Override
+    @Transactional
+    public Package deletePackage(String id) {
+        Package pkg = packageDb.findByIdNotDeleted(id)
+            .orElseThrow(() -> new IllegalArgumentException("Package not found with id: " + id));
+
+        // Validasi: hanya bisa delete jika status Pending
+        if (!"Pending".equals(pkg.getStatus())) {
+            throw new IllegalArgumentException("Only packages with status 'Pending' can be deleted");
+        }
+
+        // Validasi: hanya bisa delete jika OrderedQuantity = 0 (tidak ada plan yang terorder)
+        long orderedQuantity = pkg.getListPlan() != null ? pkg.getListPlan().size() : 0;
+        if (orderedQuantity > 0) {
+            throw new IllegalArgumentException("Cannot delete package. Package has associated plans.");
+        }
+
+        // Soft delete: ubah status jadi "Deleted"
+        pkg.setStatus("Deleted");
+        return packageDb.save(pkg);
     }
 
     private String generatePackageId(String userId) {
@@ -80,9 +130,8 @@ public class PackageRestServiceImpl implements PackageRestService {
         dto.setStartDate(packageEntity.getStartDate());
         dto.setEndDate(packageEntity.getEndDate());
         
-        // Calculate status (Pending if current date < start date, otherwise Completed)
-        LocalDateTime now = LocalDateTime.now();
-        dto.setStatus(now.isBefore(packageEntity.getStartDate()) ? "Pending" : "Completed");
+        // Set status from entity
+        dto.setStatus(packageEntity.getStatus());
         
         // Calculate total price from all plans
         Long totalPrice = 0L;
@@ -105,9 +154,8 @@ public class PackageRestServiceImpl implements PackageRestService {
         dto.setStartDate(packageEntity.getStartDate());
         dto.setEndDate(packageEntity.getEndDate());
         
-        // Calculate status
-        LocalDateTime now = LocalDateTime.now();
-        dto.setStatus(now.isBefore(packageEntity.getStartDate()) ? "Pending" : "Completed");
+        // Set status from entity
+        dto.setStatus(packageEntity.getStatus());
         
         // Convert plans
         List<PlanResponseDTO> planDTOs = new ArrayList<>();
@@ -124,7 +172,9 @@ public class PackageRestServiceImpl implements PackageRestService {
                 planDTO.setEndDate(plan.getEndDate());
                 planDTO.setStartLocation(plan.getStartLocation());
                 planDTO.setEndLocation(plan.getEndLocation());
-                planDTO.setStatus(now.isBefore(plan.getStartDate()) ? "Pending" : "Completed");
+                
+                LocalDateTime now = LocalDateTime.now();
+                planDTO.setStatus(plan.getStatus());
                 
                 // Convert activities
                 List<ActivityResponseDTO> activityDTOs = new ArrayList<>();
@@ -148,39 +198,52 @@ public class PackageRestServiceImpl implements PackageRestService {
         dto.setTotalPrice(totalPrice);
         
         return dto;
-    }    @Override
-    public Package deletePackage(String id) {
-        Package pkg = packageDb.findById(id)
-            .orElseThrow(() -> new IllegalArgumentException("Package not found with id: " + id));
-
-        // Validasi: hanya bisa delete jika status Pending
-        if (!"Pending".equals(pkg.getStatus())) {
-            throw new IllegalArgumentException("Only packages with status 'Pending' can be deleted");
-        }
-
-        // Validasi: hanya bisa delete jika OrderedQuantity = 0 (tidak ada plan yang terorder)
-        long orderedQuantity = pkg.getListPlan() != null ? pkg.getListPlan().size() : 0;
-        if (orderedQuantity > 0) {
-            throw new IllegalArgumentException("Cannot delete package. Package has associated plans.");
-        }
-
-        // Soft delete: ubah status jadi "Deleted"
-        pkg.setStatus("Deleted");
-        return packageDb.save(pkg);
     }
+    @Override
+    @Transactional
+    public Package updatePackage(String id, UpdatePackageRequestDTO requestDTO) {
+        // Validasi package exists
+        Package packageEntity = packageDb.findByIdNotDeleted(id)
+                .orElseThrow(() -> new IllegalArgumentException("Package not found with id: " + id));
 
-    // private Long calculateTotalPrice(Package pkg) {
-    //     if (pkg.getListPlan() == null || pkg.getListPlan().isEmpty()) {
-    //         return 0L;
-    //     }
-    //     Long totalPrice = 0L;
-    //     for (Plan plan : pkg.getListPlan()) {
-    //         for(Activity activity : plan.get()) {
-    //             totalPrice += activity.getPrice();
-    //         }
-    //     }
-    //     return totalPrice;
+        // Validasi package status harus Pending
+        if (!"Pending".equals(packageEntity.getStatus())) {
+            throw new IllegalArgumentException("Only packages with status 'Pending' can be edited");
+        }
 
-        
-    // }
+        // Validasi package tidak memiliki Plan
+        if (packageEntity.getListPlan() != null && !packageEntity.getListPlan().isEmpty()) {
+            throw new IllegalArgumentException("Cannot edit package that has associated plans");
+        }
+
+        // Validasi input tidak boleh null
+        if (requestDTO.getPackageName() == null || requestDTO.getPackageName().trim().isEmpty()) {
+            throw new IllegalArgumentException("Package name is required");
+        }
+
+        if (requestDTO.getQuota() == null || requestDTO.getQuota() <= 0) {
+            throw new IllegalArgumentException("Quota must be greater than 0");
+        }
+
+        if (requestDTO.getStartDate() == null) {
+            throw new IllegalArgumentException("Start date is required");
+        }
+
+        if (requestDTO.getEndDate() == null) {
+            throw new IllegalArgumentException("End date is required");
+        }
+
+        // Validasi end date tidak boleh lebih awal dari start date
+        if (requestDTO.getEndDate().isBefore(requestDTO.getStartDate())) {
+            throw new IllegalArgumentException("End date cannot be before start date");
+        }
+
+        // Update package
+        packageEntity.setPackageName(requestDTO.getPackageName());
+        packageEntity.setQuota(requestDTO.getQuota());
+        packageEntity.setStartDate(requestDTO.getStartDate());
+        packageEntity.setEndDate(requestDTO.getEndDate());
+
+        return packageDb.save(packageEntity);
+    }
 }

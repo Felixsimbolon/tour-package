@@ -19,4 +19,16 @@ public interface PackageDb extends JpaRepository<Package, String> {
     // Fetch package with plans and activities for detail
     @Query("SELECT p FROM Package p LEFT JOIN FETCH p.listPlan WHERE p.id = ?1")
     Optional<Package> findByIdWithPlans(String id);
+    
+    // Find all packages that are not deleted
+    @Query("SELECT p FROM Package p WHERE p.status != 'Deleted'")
+    List<Package> findAllNotDeleted();
+    
+    // Find package by id that is not deleted
+    @Query("SELECT p FROM Package p WHERE p.id = :id AND p.status != 'Deleted'")
+    Optional<Package> findByIdNotDeleted(@Param("id") String id);
+    
+    // Find package by id with plans that is not deleted
+    @Query("SELECT p FROM Package p LEFT JOIN FETCH p.listPlan WHERE p.id = :id AND p.status != 'Deleted'")
+    Optional<Package> findByIdWithPlansNotDeleted(@Param("id") String id);
 }

@@ -1,0 +1,153 @@
+package apap.ti._5.tour_package_2306219575_be.restservice;
+
+
+import apap.ti._5.tour_package_2306219575_be.model.Package;
+import apap.ti._5.tour_package_2306219575_be.model.Plan;
+import apap.ti._5.tour_package_2306219575_be.repository.PackageDb;
+import apap.ti._5.tour_package_2306219575_be.repository.PlanDb;
+import apap.ti._5.tour_package_2306219575_be.restdto.request.plan.CreatePlanRequestDTO;
+import apap.ti._5.tour_package_2306219575_be.restdto.response.plan.CreatePlanResponseDTO;
+import apap.ti._5.tour_package_2306219575_be.restdto.response.plan.PlanListResponseDTO;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class PlanRestServiceImpl implements PlanRestService {
+
+    @Autowired
+    private PlanDb planDb;
+
+    @Autowired
+    private PackageDb packageDb;
+
+    @Override
+    @Transactional
+    public CreatePlanResponseDTO createPlan(String packageId, CreatePlanRequestDTO requestDTO) {
+        // Validasi package exists
+        Package packageEntity = packageDb.findByIdNotDeleted(packageId)
+                .orElseThrow(() -> new IllegalArgumentException("Package not found with id: " + packageId));
+
+        // Validasi package status harus Pending
+        if (!"Pending".equals(packageEntity.getStatus())) {
+            throw new IllegalArgumentException("Only packages with status 'Pending' can add new plans");
+        }
+
+        // Validasi input tidak boleh null atau kosong
+        if (requestDTO.getPlanName() == null || requestDTO.getPlanName().trim().isEmpty()) {
+            throw new IllegalArgumentException("Plan name is required");
+        }
+
+        if (requestDTO.getActivityType() == null || requestDTO.getActivityType().trim().isEmpty()) {
+            throw new IllegalArgumentException("Activity type is required");
+        }
+
+        if (requestDTO.getStartDate() == null) {
+            throw new IllegalArgumentException("Start date is required");
+        }
+
+        if (requestDTO.getEndDate() == null) {
+            throw new IllegalArgumentException("End date is required");
+        }
+
+        if (requestDTO.getStartLocation() == null || requestDTO.getStartLocation().trim().isEmpty()) {
+            throw new IllegalArgumentException("Start location is required");
+        }
+
+        if (requestDTO.getEndLocation() == null || requestDTO.getEndLocation().trim().isEmpty()) {
+            throw new IllegalArgumentException("End location is required");
+        }
+
+        // Validasi: End Date tidak boleh lebih awal dari Start Date
+        if (requestDTO.getEndDate().isBefore(requestDTO.getStartDate())) {
+            throw new IllegalArgumentException("End date cannot be before start date");
+        }
+
+        // Validasi: Start Date tidak boleh lebih awal dari Start Date package
+        if (requestDTO.getStartDate().isBefore(packageEntity.getStartDate())) {
+            throw new IllegalArgumentException("Plan start date cannot be before package start date");
+        }
+
+        // Validasi: End Date tidak boleh lebih akhir dari End Date package
+        if (requestDTO.getEndDate().isAfter(packageEntity.getEndDate())) {
+            throw new IllegalArgumentException("Plan end date cannot be after package end date");
+        }
+
+        // Validasi: Jika Activity Type adalah Accommodation, Start Location dan End Location harus sama
+        if ("Accommodation".equalsIgnoreCase(requestDTO.getActivityType())) {
+            if (!requestDTO.getStartLocation().equals(requestDTO.getEndLocation())) {
+                throw new IllegalArgumentException("For Accommodation activity type, start location and end location must be the same");
+            }
+        }
+
+        // Create new plan
+        Plan newPlan = Plan.builder()
+                .packageEntity(packageEntity)
+                .planName(requestDTO.getPlanName())
+                .activityType(requestDTO.getActivityType())
+                .startDate(requestDTO.getStartDate())
+                .endDate(requestDTO.getEndDate())
+                .startLocation(requestDTO.getStartLocation())
+                .endLocation(requestDTO.getEndLocation())
+                .status("Unfulfilled")
+                .price(0L)
+                .build();
+
+        Plan savedPlan = planDb.save(newPlan);
+
+        // Convert to DTO to avoid circular reference
+        return CreatePlanResponseDTO.builder()
+                .id(savedPlan.getId())
+                .planName(savedPlan.getPlanName())
+                .activityType(savedPlan.getActivityType())
+                .price(savedPlan.getPrice())
+                .startDate(savedPlan.getStartDate())
+                .endDate(savedPlan.getEndDate())
+                .startLocation(savedPlan.getStartLocation())
+                .endLocation(savedPlan.getEndLocation())
+                .status(savedPlan.getStatus())
+                .packageId(packageEntity.getId())
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PlanListResponseDTO> getPlansByPackageId(String packageId) {
+        // Validasi package exists
+        Package packageEntity = packageDb.findByIdNotDeleted(packageId)
+                .orElseThrow(() -> new IllegalArgumentException("Package not found with id: " + packageId));
+
+        // Get all plans for this package
+        List<Plan> plans = planDb.findByPackageId(packageId);
+
+        // Convert to DTO
+        return plans.stream()
+                .map(this::convertToPlanListResponseDTO)
+                .collect(Collectors.toList());
+    }
+
+    private PlanListResponseDTO convertToPlanListResponseDTO(Plan plan) {
+        // Count activities from OrderedQuantity
+        Integer activitiesCount = 0;
+        if (plan.getOrderedQuantities() != null) {
+            activitiesCount = plan.getOrderedQuantities().size();
+        }
+
+        return PlanListResponseDTO.builder()
+                .id(plan.getId())
+                .planName(plan.getPlanName())
+                .activityType(plan.getActivityType())
+                .price(plan.getPrice())
+                .startDate(plan.getStartDate())
+                .endDate(plan.getEndDate())
+                .startLocation(plan.getStartLocation())
+                .endLocation(plan.getEndLocation())
+                .status(plan.getStatus())
+                .activitiesCount(activitiesCount)
+                .build();
+    }
+}
