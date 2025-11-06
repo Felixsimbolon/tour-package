@@ -29,10 +29,11 @@ public class PlanRestServiceImpl implements PlanRestService {
     @Autowired
     private PackageDb packageDb;
 
+
     @Override
     @Transactional
     public CreatePlanResponseDTO createPlan(String packageId, CreatePlanRequestDTO requestDTO) {
-        // Validasi package exists
+        // Validasi package exists dan tidak deleted
         Package packageEntity = packageDb.findByIdNotDeleted(packageId)
                 .orElseThrow(() -> new IllegalArgumentException("Package not found with id: " + packageId));
 
@@ -121,12 +122,12 @@ public class PlanRestServiceImpl implements PlanRestService {
     @Override
     @Transactional(readOnly = true)
     public List<PlanListResponseDTO> getPlansByPackageId(String packageId) {
-        // Validasi package exists
+        // Validasi package exists dan tidak deleted
         Package packageEntity = packageDb.findByIdNotDeleted(packageId)
                 .orElseThrow(() -> new IllegalArgumentException("Package not found with id: " + packageId));
 
-        // Get all plans for this package
-        List<Plan> plans = planDb.findByPackageId(packageId);
+        // Get all plans for this package yang tidak deleted
+        List<Plan> plans = planDb.findByPackageIdNotDeleted(packageId);
 
         // Convert to DTO
         return plans.stream()
@@ -155,12 +156,16 @@ public class PlanRestServiceImpl implements PlanRestService {
     @Override
     @Transactional
     public PlanDetailResponseDTO updatePlan(UUID planId, UpdatePlanRequestDTO requestDTO) {
-        // Get plan
+        // Get plan yang tidak deleted
         Plan plan = planDb.findByIdNotDeleted(planId)
                 .orElseThrow(() -> new IllegalArgumentException("Plan not found with id: " + planId));
 
+        // Validasi package exists dan tidak deleted
+        Package packageEntity = packageDb.findByIdNotDeleted(plan.getPackageEntity().getId())
+                .orElseThrow(() -> new IllegalArgumentException("Package not found"));
+
         // Validasi package status harus Pending
-        if (!"Pending".equals(plan.getPackageEntity().getStatus())) {
+        if (!"Pending".equals(packageEntity.getStatus())) {
             throw new IllegalArgumentException("Only plans in packages with status 'Pending' can be updated");
         }
 
@@ -196,12 +201,12 @@ public class PlanRestServiceImpl implements PlanRestService {
         }
 
         // Validasi: Start Date tidak boleh lebih awal dari Start Date package
-        if (requestDTO.getStartDate().isBefore(plan.getPackageEntity().getStartDate())) {
+        if (requestDTO.getStartDate().isBefore(packageEntity.getStartDate())) {
             throw new IllegalArgumentException("Plan start date cannot be before package start date");
         }
 
         // Validasi: End Date tidak boleh lebih akhir dari End Date package
-        if (requestDTO.getEndDate().isAfter(plan.getPackageEntity().getEndDate())) {
+        if (requestDTO.getEndDate().isAfter(packageEntity.getEndDate())) {
             throw new IllegalArgumentException("Plan end date cannot be after package end date");
         }
 
@@ -227,14 +232,20 @@ public class PlanRestServiceImpl implements PlanRestService {
     @Override
     @Transactional
     public PlanDetailResponseDTO deletePlan(UUID planId) {
-        // Get plan
+        // Get plan yang tidak deleted
         Plan plan = planDb.findByIdNotDeleted(planId)
                 .orElseThrow(() -> new IllegalArgumentException("Plan not found with id: " + planId));
 
+        // Validasi package exists dan tidak deleted
+        Package packageEntity = packageDb.findByIdNotDeleted(plan.getPackageEntity().getId())
+                .orElseThrow(() -> new IllegalArgumentException("Package not found"));
+
         // Validasi package status harus Pending
-        if (!"Pending".equals(plan.getPackageEntity().getStatus())) {
+        if (!"Pending".equals(packageEntity.getStatus())) {
             throw new IllegalArgumentException("Only plans in packages with status 'Pending' can be deleted");
         }
+        packageEntity.getListPlan().remove(plan);
+        Package savedPackage = packageDb.save(packageEntity);
 
         // Soft delete - ubah status menjadi Deleted
         plan.setStatus("Deleted");
@@ -267,7 +278,7 @@ public class PlanRestServiceImpl implements PlanRestService {
     private PlanDetailResponseDTO convertToPlanDetailResponseDTO(Plan plan) {
         // Convert OrderedQuantities to DTO
         List<OrderedQuantityResponseDTO> orderedQuantitiesDTO = null;
-        if (plan.getOrderedQuantities() != null) {
+        if (plan.getOrderedQuantities() != null && !plan.getOrderedQuantities().isEmpty()) {
             orderedQuantitiesDTO = plan.getOrderedQuantities().stream()
                     .map(this::convertToOrderedQuantityResponseDTO)
                     .collect(Collectors.toList());
@@ -290,6 +301,10 @@ public class PlanRestServiceImpl implements PlanRestService {
     }
 
     private OrderedQuantityResponseDTO convertToOrderedQuantityResponseDTO(OrderedQuantity orderedQuantity) {
+        // Get activity details using ActivityRestService
+        String activityId = orderedQuantity.getActivity().getId();
+        
+        // Calculate total
         Long total = orderedQuantity.getActivity().getPrice() * orderedQuantity.getOrderedQuota();
 
         return OrderedQuantityResponseDTO.builder()

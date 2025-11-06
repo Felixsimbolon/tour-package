@@ -31,4 +31,7 @@ public interface PackageDb extends JpaRepository<Package, String> {
     // Find package by id with plans that is not deleted
     @Query("SELECT p FROM Package p LEFT JOIN FETCH p.listPlan WHERE p.id = :id AND p.status != 'Deleted'")
     Optional<Package> findByIdWithPlansNotDeleted(@Param("id") String id);
+
+    @Query("SELECT COUNT(p) FROM Package p WHERE p.status != 'Deleted'")
+    Long countNotDeleted();
 }

@@ -35,6 +35,9 @@ public class Package {
     @Column(name = "end_date", nullable = false)
     private LocalDateTime endDate;
 
+    @Column(name = "price", nullable = false)
+    private Long price;
+
     @Column(name = "status", nullable = false)
     @Builder.Default
     private String status = "Pending";

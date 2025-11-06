@@ -23,4 +23,16 @@ public interface PlanDb extends JpaRepository<Plan, UUID> {
     
     @Query("SELECT p FROM Plan p WHERE p.id = :planId AND p.packageEntity.id = :packageId AND p.status != 'Deleted'")
     Optional<Plan> findByIdAndPackageId(@Param("planId") UUID planId, @Param("packageId") String packageId);
+
+    @Query("SELECT COUNT(p) FROM Plan p WHERE p.packageEntity.id = :packageId AND p.status != 'Deleted'")
+    Long countByPackageIdNotDeleted(@Param("packageId") String packageId);
+    
+    @Query("SELECT p FROM Plan p WHERE p.packageEntity.id = :packageId AND p.status != 'Deleted'")
+    List<Plan> findByPackageIdNotDeleted(@Param("packageId") String packageId);
+    
+    @Query("SELECT p FROM Plan p WHERE p.id = :planId AND p.packageEntity.id = :packageId AND p.status != 'Deleted'")
+    Optional<Plan> findByIdAndPackageIdNotDeleted(@Param("planId") UUID planId, @Param("packageId") String packageId);
+    
+    @Query("SELECT COUNT(p) FROM Plan p WHERE p.status != 'Deleted'")
+    Long countNotDeleted();
 }

@@ -41,6 +41,11 @@ public class OrderedQuantity {
     @Column(nullable = false)
     private LocalDateTime startDate;
     
-    @Column(nullable = false)
+    @Column(nullable = true)
     private LocalDateTime endDate;
+
+    @Column(nullable = false)
+    @Builder.Default
+    private Boolean deleted = false;
 }
+

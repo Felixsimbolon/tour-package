@@ -1,0 +1,178 @@
+package apap.ti._5.tour_package_2306219575_be.config;
+
+import apap.ti._5.tour_package_2306219575_be.model.Activity;
+import apap.ti._5.tour_package_2306219575_be.repository.ActivityDb;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.javafaker.Faker;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.client.RestTemplate;
+
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
+
+@Configuration
+public class DataLoader {
+
+    private final RestTemplate restTemplate = new RestTemplate();
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    @Bean
+    CommandLineRunner initDatabase(ActivityDb activityDb) {
+        return args -> {
+            // Check if data already exists
+            if (activityDb.count() > 0) {
+                System.out.println("Database already has data. Skipping data generation.");
+                return;
+            }
+
+            // Fetch provinces and regencies data
+            Map<String, List<String>> provinceRegencies = fetchProvinceRegencies();
+            if (provinceRegencies.isEmpty()) {
+                System.out.println("Failed to fetch province/regency data. Skipping data generation.");
+                return;
+            }
+
+            Faker faker = new Faker();
+            List<Activity> activities = new ArrayList<>();
+
+            // Activity types based on the requirement
+            String[] activityTypes = {"Flight", "Accommodation", "Vehicle Rental"};
+            
+            // Generate 20 dummy activities
+            for (int i = 0; i < 20; i++) {
+                String activityType = activityTypes[i % 3];
+                
+                // Select random province and regency
+                String[] provinceCodes = provinceRegencies.keySet().toArray(new String[0]);
+                String randomProvinceCode = provinceCodes[faker.random().nextInt(provinceCodes.length)];
+                List<String> regencies = provinceRegencies.get(randomProvinceCode);
+                String randomRegency = regencies.get(faker.random().nextInt(regencies.size()));
+                
+                // Get province name (assuming we have it from API, but for simplicity, we'll use code)
+                // Actually, we need province name too. Let's modify fetch to return Map<String, Map<String, List<String>>> or something
+                // For now, let's fetch province name separately or store it
+                
+                // Better: create a map for province names
+                Map<String, String> provinceNames = fetchProvinceNames();
+                
+                String provinceName = provinceNames.get(randomProvinceCode);
+                String location = randomRegency + " (" + provinceName + ")";
+                
+                // Generate dates ensuring start < end
+                LocalDateTime startDate = generateStartDate(faker);
+                LocalDateTime endDate = generateEndDate(faker, startDate);
+                
+                Activity activity = Activity.builder()
+                        .id(UUID.randomUUID().toString())
+                        .activityName(generateActivityName(faker, activityType))
+                        .activityItem(generateActivityItem(faker, activityType))
+                        .capacity(faker.number().numberBetween(10, 200))
+                        .price(faker.number().numberBetween(100000L, 10000000L))
+                        .activityType(activityType)
+                        .startDate(startDate)
+                        .endDate(endDate)
+                        .startLocation(location)
+                        .endLocation(location) // Assuming same location for simplicity
+                        .build();
+                
+                activities.add(activity);
+            }
+
+            // Save all activities to database
+            activityDb.saveAll(activities);
+            System.out.println("Generated " + activities.size() + " dummy activities.");
+        };
+    }
+
+    private Map<String, List<String>> fetchProvinceRegencies() {
+        Map<String, List<String>> provinceRegencies = new HashMap<>();
+        try {
+            // Fetch provinces
+            String provincesUrl = "https://wilayah.id/api/provinces.json";
+            String provincesResponse = restTemplate.getForObject(provincesUrl, String.class);
+            JsonNode provincesNode = objectMapper.readTree(provincesResponse);
+            JsonNode provincesData = provincesNode.get("data");
+            
+            for (JsonNode province : provincesData) {
+                String provinceCode = province.get("code").asText();
+                // Fetch regencies for this province
+                String regenciesUrl = "https://wilayah.id/api/regencies/" + provinceCode + ".json";
+                String regenciesResponse = restTemplate.getForObject(regenciesUrl, String.class);
+                JsonNode regenciesNode = objectMapper.readTree(regenciesResponse);
+                JsonNode regenciesData = regenciesNode.get("data");
+                
+                List<String> regencyNames = new ArrayList<>();
+                for (JsonNode regency : regenciesData) {
+                    regencyNames.add(regency.get("name").asText());
+                }
+                provinceRegencies.put(provinceCode, regencyNames);
+            }
+        } catch (Exception e) {
+            System.err.println("Error fetching province/regency data: " + e.getMessage());
+        }
+        return provinceRegencies;
+    }
+
+    private Map<String, String> fetchProvinceNames() {
+        Map<String, String> provinceNames = new HashMap<>();
+        try {
+            String provincesUrl = "https://wilayah.id/api/provinces.json";
+            String provincesResponse = restTemplate.getForObject(provincesUrl, String.class);
+            JsonNode provincesNode = objectMapper.readTree(provincesResponse);
+            JsonNode provincesData = provincesNode.get("data");
+            
+            for (JsonNode province : provincesData) {
+                String code = province.get("code").asText();
+                String name = province.get("name").asText();
+                provinceNames.put(code, name);
+            }
+        } catch (Exception e) {
+            System.err.println("Error fetching province names: " + e.getMessage());
+        }
+        return provinceNames;
+    }
+
+    private String generateActivityName(Faker faker, String activityType) {
+        switch (activityType) {
+            case "Flight":
+                return faker.company().name() + " - " + faker.aviation().aircraft();
+            case "Accommodation":
+                return faker.company().name() + " Hotel";
+            case "Vehicle Rental":
+                return faker.company().name() + " Car Rental";
+            default:
+                return faker.company().name() + " Activity";
+        }
+    }
+
+    private String generateActivityItem(Faker faker, String activityType) {
+        switch (activityType) {
+            case "Flight":
+                return "Tiket " + faker.aviation().airport() + " - " + faker.aviation().airport();
+            case "Accommodation":
+                return faker.address().cityName() + " " + faker.number().numberBetween(1, 5) + " Star Hotel";
+            case "Vehicle Rental":
+                return faker.color().name() + " " + faker.commerce().productName();
+            default:
+                return faker.commerce().productName();
+        }
+    }
+
+    private LocalDateTime generateStartDate(Faker faker) {
+        return LocalDateTime.ofInstant(
+                faker.date().future(30, TimeUnit.DAYS).toInstant(),
+                ZoneId.systemDefault()
+        );
+    }
+
+    private LocalDateTime generateEndDate(Faker faker, LocalDateTime startDate) {
+        // Ensure endDate is after startDate, between 1-30 days later
+        int daysToAdd = faker.number().numberBetween(1, 31);
+        return startDate.plusDays(daysToAdd);
+    }
+}
