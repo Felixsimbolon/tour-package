@@ -1,15 +1,19 @@
 package apap.ti._5.tour_package_2306219575_be.restservice;
 
-
 import apap.ti._5.tour_package_2306219575_be.model.Package;
 import apap.ti._5.tour_package_2306219575_be.model.Plan;
+import apap.ti._5.tour_package_2306219575_be.model.OrderedQuantity;
 import apap.ti._5.tour_package_2306219575_be.repository.PackageDb;
 import apap.ti._5.tour_package_2306219575_be.repository.PlanDb;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.plan.CreatePlanRequestDTO;
+import apap.ti._5.tour_package_2306219575_be.restdto.request.plan.UpdatePlanRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.plan.CreatePlanResponseDTO;
+import apap.ti._5.tour_package_2306219575_be.restdto.response.plan.PlanDetailResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.plan.PlanListResponseDTO;
+import apap.ti._5.tour_package_2306219575_be.restdto.response.orderedquantity.OrderedQuantityResponseDTO;
 
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -130,6 +134,115 @@ public class PlanRestServiceImpl implements PlanRestService {
                 .collect(Collectors.toList());
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public PlanDetailResponseDTO getPlanById(UUID planId) {
+        Plan plan = planDb.findByIdNotDeleted(planId)
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found with id: " + planId));
+
+        return convertToPlanDetailResponseDTO(plan);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PlanDetailResponseDTO getPlanForEdit(UUID planId) {
+        Plan plan = planDb.findByIdNotDeleted(planId)
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found with id: " + planId));
+
+        return convertToPlanDetailResponseDTO(plan);
+    }
+
+    @Override
+    @Transactional
+    public PlanDetailResponseDTO updatePlan(UUID planId, UpdatePlanRequestDTO requestDTO) {
+        // Get plan
+        Plan plan = planDb.findByIdNotDeleted(planId)
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found with id: " + planId));
+
+        // Validasi package status harus Pending
+        if (!"Pending".equals(plan.getPackageEntity().getStatus())) {
+            throw new IllegalArgumentException("Only plans in packages with status 'Pending' can be updated");
+        }
+
+        // Validasi plan tidak boleh memiliki OrderedQuantity
+        if (plan.getOrderedQuantities() != null && !plan.getOrderedQuantities().isEmpty()) {
+            throw new IllegalArgumentException("Cannot update plan that has ordered quantities");
+        }
+
+        // Validasi input tidak boleh null atau kosong
+        if (requestDTO.getPlanName() == null || requestDTO.getPlanName().trim().isEmpty()) {
+            throw new IllegalArgumentException("Plan name is required");
+        }
+
+        if (requestDTO.getStartDate() == null) {
+            throw new IllegalArgumentException("Start date is required");
+        }
+
+        if (requestDTO.getEndDate() == null) {
+            throw new IllegalArgumentException("End date is required");
+        }
+
+        if (requestDTO.getStartLocation() == null || requestDTO.getStartLocation().trim().isEmpty()) {
+            throw new IllegalArgumentException("Start location is required");
+        }
+
+        if (requestDTO.getEndLocation() == null || requestDTO.getEndLocation().trim().isEmpty()) {
+            throw new IllegalArgumentException("End location is required");
+        }
+
+        // Validasi: End Date tidak boleh lebih awal dari Start Date
+        if (requestDTO.getEndDate().isBefore(requestDTO.getStartDate())) {
+            throw new IllegalArgumentException("End date cannot be before start date");
+        }
+
+        // Validasi: Start Date tidak boleh lebih awal dari Start Date package
+        if (requestDTO.getStartDate().isBefore(plan.getPackageEntity().getStartDate())) {
+            throw new IllegalArgumentException("Plan start date cannot be before package start date");
+        }
+
+        // Validasi: End Date tidak boleh lebih akhir dari End Date package
+        if (requestDTO.getEndDate().isAfter(plan.getPackageEntity().getEndDate())) {
+            throw new IllegalArgumentException("Plan end date cannot be after package end date");
+        }
+
+        // Validasi: Jika Activity Type adalah Accommodation, Start Location dan End Location harus sama
+        if ("Accommodation".equalsIgnoreCase(plan.getActivityType())) {
+            if (!requestDTO.getStartLocation().equals(requestDTO.getEndLocation())) {
+                throw new IllegalArgumentException("For Accommodation activity type, start location and end location must be the same");
+            }
+        }
+
+        // Update plan
+        plan.setPlanName(requestDTO.getPlanName());
+        plan.setStartDate(requestDTO.getStartDate());
+        plan.setEndDate(requestDTO.getEndDate());
+        plan.setStartLocation(requestDTO.getStartLocation());
+        plan.setEndLocation(requestDTO.getEndLocation());
+
+        Plan updatedPlan = planDb.save(plan);
+
+        return convertToPlanDetailResponseDTO(updatedPlan);
+    }
+
+    @Override
+    @Transactional
+    public PlanDetailResponseDTO deletePlan(UUID planId) {
+        // Get plan
+        Plan plan = planDb.findByIdNotDeleted(planId)
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found with id: " + planId));
+
+        // Validasi package status harus Pending
+        if (!"Pending".equals(plan.getPackageEntity().getStatus())) {
+            throw new IllegalArgumentException("Only plans in packages with status 'Pending' can be deleted");
+        }
+
+        // Soft delete - ubah status menjadi Deleted
+        plan.setStatus("Deleted");
+        Plan deletedPlan = planDb.save(plan);
+
+        return convertToPlanDetailResponseDTO(deletedPlan);
+    }
+
     private PlanListResponseDTO convertToPlanListResponseDTO(Plan plan) {
         // Count activities from OrderedQuantity
         Integer activitiesCount = 0;
@@ -148,6 +261,47 @@ public class PlanRestServiceImpl implements PlanRestService {
                 .endLocation(plan.getEndLocation())
                 .status(plan.getStatus())
                 .activitiesCount(activitiesCount)
+                .build();
+    }
+
+    private PlanDetailResponseDTO convertToPlanDetailResponseDTO(Plan plan) {
+        // Convert OrderedQuantities to DTO
+        List<OrderedQuantityResponseDTO> orderedQuantitiesDTO = null;
+        if (plan.getOrderedQuantities() != null) {
+            orderedQuantitiesDTO = plan.getOrderedQuantities().stream()
+                    .map(this::convertToOrderedQuantityResponseDTO)
+                    .collect(Collectors.toList());
+        }
+
+        return PlanDetailResponseDTO.builder()
+                .id(plan.getId())
+                .planName(plan.getPlanName())
+                .activityType(plan.getActivityType())
+                .price(plan.getPrice())
+                .startDate(plan.getStartDate())
+                .endDate(plan.getEndDate())
+                .startLocation(plan.getStartLocation())
+                .endLocation(plan.getEndLocation())
+                .status(plan.getStatus())
+                .packageId(plan.getPackageEntity().getId())
+                .packageName(plan.getPackageEntity().getPackageName())
+                .orderedQuantities(orderedQuantitiesDTO)
+                .build();
+    }
+
+    private OrderedQuantityResponseDTO convertToOrderedQuantityResponseDTO(OrderedQuantity orderedQuantity) {
+        Long total = orderedQuantity.getActivity().getPrice() * orderedQuantity.getOrderedQuota();
+
+        return OrderedQuantityResponseDTO.builder()
+                .id(orderedQuantity.getId())
+                .activityName(orderedQuantity.getActivity().getActivityName())
+                .activityId(orderedQuantity.getActivity().getId())
+                .startDate(orderedQuantity.getActivity().getStartDate())
+                .endDate(orderedQuantity.getActivity().getEndDate())
+                .price(orderedQuantity.getActivity().getPrice())
+                .quota(orderedQuantity.getActivity().getCapacity())
+                .orderedQuota(orderedQuantity.getOrderedQuota())
+                .total(total)
                 .build();
     }
 }
