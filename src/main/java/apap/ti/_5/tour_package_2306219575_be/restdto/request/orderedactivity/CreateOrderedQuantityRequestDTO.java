@@ -10,6 +10,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 public class CreateOrderedQuantityRequestDTO {
+    private UUID planId;
     private String activityId;
     private Integer orderedQuota;
 }

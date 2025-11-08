@@ -22,4 +22,5 @@ public class OrderedQuantityResponseDTO {
     private Integer quota;
     private Integer orderedQuota;
     private Long total;
+    private Boolean deleted;
 }

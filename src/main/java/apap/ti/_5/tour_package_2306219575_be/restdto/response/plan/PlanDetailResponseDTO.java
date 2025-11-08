@@ -26,5 +26,8 @@ public class PlanDetailResponseDTO {
     private String status;
     private String packageId;
     private String packageName;
+    private String packageStatus; // NEW: Add package status
+    private LocalDateTime packageStartDate; // NEW
+    private LocalDateTime packageEndDate;   // NEW
     private List<OrderedQuantityResponseDTO> orderedQuantities;
 }

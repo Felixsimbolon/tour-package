@@ -5,6 +5,7 @@ import apap.ti._5.tour_package_2306219575_be.restdto.request.packagedto.CreatePa
 import apap.ti._5.tour_package_2306219575_be.restdto.request.packagedto.UpdatePackageRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.packagedto.PackageDetailResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.packagedto.PackageResponseDTO;
+import apap.ti._5.tour_package_2306219575_be.restdto.response.packagedto.ProcessPackageResponseDTO;
 
 import java.util.List;
 
@@ -14,4 +15,6 @@ public interface PackageRestService {
     PackageDetailResponseDTO getPackageById(String id);
     Package deletePackage(String id);
     Package updatePackage(String id, UpdatePackageRequestDTO requestDTO);
+    // New method for processing package
+    ProcessPackageResponseDTO processPackage(String packageId);
 }

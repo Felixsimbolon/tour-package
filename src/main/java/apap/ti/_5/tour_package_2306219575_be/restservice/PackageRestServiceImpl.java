@@ -3,13 +3,18 @@ package apap.ti._5.tour_package_2306219575_be.restservice;
 import apap.ti._5.tour_package_2306219575_be.model.Package;
 import apap.ti._5.tour_package_2306219575_be.model.Plan;
 import apap.ti._5.tour_package_2306219575_be.model.Activity;
+import apap.ti._5.tour_package_2306219575_be.model.OrderedQuantity;
+import apap.ti._5.tour_package_2306219575_be.repository.ActivityDb;
+import apap.ti._5.tour_package_2306219575_be.repository.OrderedQuantityDb;
 import apap.ti._5.tour_package_2306219575_be.repository.PackageDb;
+import apap.ti._5.tour_package_2306219575_be.repository.PlanDb;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.packagedto.CreatePackageRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.packagedto.UpdatePackageRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.*;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.activity.ActivityResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.packagedto.PackageDetailResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.packagedto.PackageResponseDTO;
+import apap.ti._5.tour_package_2306219575_be.restdto.response.packagedto.ProcessPackageResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.plan.PlanResponseDTO;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +31,15 @@ public class PackageRestServiceImpl implements PackageRestService {
 
     @Autowired
     private PackageDb packageDb;
+    
+    @Autowired
+    private PlanDb planDb;
+
+    @Autowired
+    private OrderedQuantityDb orderedQuantityDb;
+
+    @Autowired
+    private ActivityDb activityDb;
 
     @Override
     @Transactional
@@ -66,6 +80,7 @@ public class PackageRestServiceImpl implements PackageRestService {
         newPackage.setStartDate(requestDTO.getStartDate());
         newPackage.setEndDate(requestDTO.getEndDate());
         newPackage.setStatus("Pending");
+        newPackage.setPrice(0L);
 
         return packageDb.save(newPackage);
     }
@@ -104,14 +119,31 @@ public class PackageRestServiceImpl implements PackageRestService {
             throw new IllegalArgumentException("Only packages with status 'Pending' can be deleted");
         }
 
-        // Validasi: hanya bisa delete jika OrderedQuantity = 0 (tidak ada plan yang terorder)
-        long orderedQuantity = pkg.getListPlan() != null ? pkg.getListPlan().size() : 0;
-        if (orderedQuantity > 0) {
-            throw new IllegalArgumentException("Cannot delete package. Package has associated plans.");
+        // Soft delete cascade: Package -> Plans -> OrderedQuantities
+        
+        // 1. Get all plans in this package (yang tidak deleted)
+        List<Plan> plans = planDb.findByPackageIdNotDeleted(pkg.getId());
+        
+        // 2. For each plan, soft delete all ordered quantities
+        for (Plan plan : plans) {
+            // Get all ordered quantities for this plan (yang tidak deleted)
+            List<OrderedQuantity> orderedQuantities = orderedQuantityDb.findByPlanIdNotDeleted(plan.getId());
+            
+            // Soft delete each ordered quantity (TIDAK remove dari list)
+            for (OrderedQuantity oq : orderedQuantities) {
+                oq.setDeleted(true);
+                orderedQuantityDb.save(oq);
+            }
+            
+            // Soft delete the plan (TIDAK remove dari list)
+            plan.setStatus("Deleted");
+            plan.setPrice(0L); // Reset price saat delete
+            planDb.save(plan);
         }
-
-        // Soft delete: ubah status jadi "Deleted"
+        
+        // 3. Soft delete the package
         pkg.setStatus("Deleted");
+        pkg.setPrice(0L); // Reset price saat delete
         return packageDb.save(pkg);
     }
 
@@ -121,84 +153,9 @@ public class PackageRestServiceImpl implements PackageRestService {
         return "PACK-" + userId + "-" + sequentialNumber;
     }
 
-    private PackageResponseDTO convertToPackageResponseDTO(Package packageEntity) {
-        PackageResponseDTO dto = new PackageResponseDTO();
-        dto.setId(packageEntity.getId());
-        dto.setPackageName(packageEntity.getPackageName());
-        dto.setUserId(packageEntity.getUserId());
-        dto.setQuota(packageEntity.getQuota());
-        dto.setStartDate(packageEntity.getStartDate());
-        dto.setEndDate(packageEntity.getEndDate());
-        
-        // Set status from entity
-        dto.setStatus(packageEntity.getStatus());
-        
-        // Calculate total price from all plans
-        Long totalPrice = 0L;
-        if (packageEntity.getListPlan() != null) {
-            totalPrice = packageEntity.getListPlan().stream()
-                    .mapToLong(Plan::getPrice)
-                    .sum();
-        }
-        dto.setTotalPrice(totalPrice);
-        
-        return dto;
-    }
+    
 
-    private PackageDetailResponseDTO convertToPackageDetailResponseDTO(Package packageEntity) {
-        PackageDetailResponseDTO dto = new PackageDetailResponseDTO();
-        dto.setId(packageEntity.getId());
-        dto.setPackageName(packageEntity.getPackageName());
-        dto.setUserId(packageEntity.getUserId());
-        dto.setQuota(packageEntity.getQuota());
-        dto.setStartDate(packageEntity.getStartDate());
-        dto.setEndDate(packageEntity.getEndDate());
-        
-        // Set status from entity
-        dto.setStatus(packageEntity.getStatus());
-        
-        // Convert plans
-        List<PlanResponseDTO> planDTOs = new ArrayList<>();
-        Long totalPrice = 0L;
-        
-        if (packageEntity.getListPlan() != null) {
-            for (Plan plan : packageEntity.getListPlan()) {
-                PlanResponseDTO planDTO = new PlanResponseDTO();
-                planDTO.setId(plan.getId());
-                planDTO.setPlanName(plan.getPlanName());
-                planDTO.setActivityType(plan.getActivityType());
-                planDTO.setPrice(plan.getPrice());
-                planDTO.setStartDate(plan.getStartDate());
-                planDTO.setEndDate(plan.getEndDate());
-                planDTO.setStartLocation(plan.getStartLocation());
-                planDTO.setEndLocation(plan.getEndLocation());
-                
-                LocalDateTime now = LocalDateTime.now();
-                planDTO.setStatus(plan.getStatus());
-                
-                // Convert activities
-                List<ActivityResponseDTO> activityDTOs = new ArrayList<>();
-                if (plan.getOrderedQuantities() != null) {
-                    for (var oq : plan.getOrderedQuantities()) {
-                        Activity activity = oq.getActivity();
-                        ActivityResponseDTO activityDTO = new ActivityResponseDTO();
-                        activityDTO.setId(activity.getId());
-                        activityDTO.setActivityName(activity.getActivityName());
-                        activityDTOs.add(activityDTO);
-                    }
-                }
-                planDTO.setListActivity(activityDTOs);
-                
-                planDTOs.add(planDTO);
-                totalPrice += plan.getPrice();
-            }
-        }
-        
-        dto.setListPlan(planDTOs);
-        dto.setTotalPrice(totalPrice);
-        
-        return dto;
-    }
+    
     @Override
     @Transactional
     public Package updatePackage(String id, UpdatePackageRequestDTO requestDTO) {
@@ -211,9 +168,11 @@ public class PackageRestServiceImpl implements PackageRestService {
             throw new IllegalArgumentException("Only packages with status 'Pending' can be edited");
         }
 
-        // Validasi package tidak memiliki Plan
-        if (packageEntity.getListPlan() != null && !packageEntity.getListPlan().isEmpty()) {
-            throw new IllegalArgumentException("Cannot edit package that has associated plans");
+        
+        for (Plan p : packageEntity.getListPlan()) {
+            if (!"Deleted".equals(p.getStatus())) {
+                throw new IllegalArgumentException("Cannot edit package that has associated plans");
+            }
         }
 
         // Validasi input tidak boleh null
@@ -246,4 +205,166 @@ public class PackageRestServiceImpl implements PackageRestService {
 
         return packageDb.save(packageEntity);
     }
+    @Override
+    @Transactional
+    public ProcessPackageResponseDTO processPackage(String packageId) {
+        try {
+            // 1. Validate package exists and not deleted
+            Package packageEntity = packageDb.findByIdNotDeleted(packageId)
+                    .orElseThrow(() -> new IllegalArgumentException("Package not found with id: " + packageId));
+
+            // 2. Validate package status is not already Processed
+            if ("Processed".equals(packageEntity.getStatus())) {
+                throw new IllegalStateException("Package is already processed");
+            }
+
+            // 3. NEW VALIDATION: Validate ALL plans are fulfilled
+            // Get all plans (not deleted)
+            List<Plan> plans = planDb.findByPackageIdNotDeleted(packageId);
+            
+            if (plans == null || plans.isEmpty()) {
+                throw new IllegalStateException("Package has no plans to process");
+            }
+
+            // Check if all plans are Fulfilled
+            long fulfilledCount = plans.stream()
+                    .filter(p -> "Fulfilled".equals(p.getStatus()))
+                    .count();
+            
+            if (fulfilledCount != plans.size()) {
+                long unfulfilledCount = plans.size() - fulfilledCount;
+                throw new IllegalStateException(
+                    String.format("Cannot process package because %d of %d plan(s) are not fulfilled. " +
+                                "All plans must have ordered quota equal to package quota (%d) before processing.", 
+                                unfulfilledCount, plans.size(), packageEntity.getQuota())
+                );
+            }
+
+            // 4. Get all plans with ordered quantities (eager loading)
+            List<Plan> plansWithOQ = planDb.findByPackageIdWithOrderedQuantities(packageId);
+
+            // 5. Process each plan: reduce activity capacity
+            for (Plan plan : plansWithOQ) {
+                // Get ordered quantities for this plan
+                List<OrderedQuantity> orderedQuantities = plan.getOrderedQuantities();
+                
+                if (orderedQuantities != null && !orderedQuantities.isEmpty()) {
+                    for (OrderedQuantity oq : orderedQuantities) {
+                        // Skip deleted ordered quantities
+                        if (oq.getDeleted()) {
+                            continue;
+                        }
+                        
+                        // Get activity
+                        Activity activity = oq.getActivity();
+                        
+                        if (activity == null) {
+                            throw new IllegalStateException("Activity not found for OrderedQuantity: " + oq.getId());
+                        }
+                        
+                        // Validate capacity
+                        if (activity.getCapacity() < oq.getOrderedQuota()) {
+                            throw new IllegalStateException(
+                                String.format("Insufficient capacity for activity '%s'. Available: %d, Required: %d", 
+                                    activity.getActivityName(), activity.getCapacity(), oq.getOrderedQuota())
+                            );
+                        }
+                        
+                        // Reduce activity capacity
+                        activity.setCapacity(activity.getCapacity() - oq.getOrderedQuota());
+                        activityDb.save(activity);
+                    }
+                }
+            }
+
+            // 6. Update package status to Processed
+            packageEntity.setStatus("Processed");
+            Package processedPackage = packageDb.save(packageEntity);
+
+            // 7. Return response
+            return ProcessPackageResponseDTO.builder()
+                    .packageId(processedPackage.getId())
+                    .packageName(processedPackage.getPackageName())
+                    .status(processedPackage.getStatus())
+                    .message(String.format("Package has been successfully processed. %d plan(s) processed with quota %d each.", 
+                                        plans.size(), packageEntity.getQuota()))
+                    .build();
+                    
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new RuntimeException("An error occurred while processing package: " + e.getMessage(), e);
+        }
+    }
+
+    // Helper methods
+    private PackageResponseDTO convertToPackageResponseDTO(Package packageEntity) {
+        return PackageResponseDTO.builder()
+                .id(packageEntity.getId())
+                .packageName(packageEntity.getPackageName())
+                .userId(packageEntity.getUserId())
+                .quota(packageEntity.getQuota())
+                .startDate(packageEntity.getStartDate())
+                .endDate(packageEntity.getEndDate())
+                .status(packageEntity.getStatus())
+                .totalPrice(packageEntity.getPrice())
+                .build();
+    }
+
+    private PackageDetailResponseDTO convertToPackageDetailResponseDTO(Package packageEntity) {
+        PackageDetailResponseDTO dto = new PackageDetailResponseDTO();
+        dto.setId(packageEntity.getId());
+        dto.setPackageName(packageEntity.getPackageName());
+        dto.setUserId(packageEntity.getUserId());
+        dto.setQuota(packageEntity.getQuota());
+        dto.setStartDate(packageEntity.getStartDate());
+        dto.setEndDate(packageEntity.getEndDate());
+        dto.setStatus(packageEntity.getStatus());
+        
+        List<PlanResponseDTO> planDTOs = new ArrayList<>();
+        Long totalPrice = 0L;
+        
+        if (packageEntity.getListPlan() != null) {
+            // Filter hanya plan yang TIDAK deleted
+            for (Plan plan : packageEntity.getListPlan()) {
+                if (!"Deleted".equals(plan.getStatus())) {
+                    PlanResponseDTO planDTO = new PlanResponseDTO();
+                    planDTO.setId(plan.getId());
+                    planDTO.setPlanName(plan.getPlanName());
+                    planDTO.setActivityType(plan.getActivityType());
+                    planDTO.setPrice(plan.getPrice());
+                    planDTO.setStartDate(plan.getStartDate());
+                    planDTO.setEndDate(plan.getEndDate());
+                    planDTO.setStartLocation(plan.getStartLocation());
+                    planDTO.setEndLocation(plan.getEndLocation());
+                    planDTO.setStatus(plan.getStatus());
+                    
+                    List<ActivityResponseDTO> activityDTOs = new ArrayList<>();
+                    if (plan.getOrderedQuantities() != null) {
+                        // Filter hanya ordered quantities yang TIDAK deleted
+                        for (var oq : plan.getOrderedQuantities()) {
+                            if (!oq.getDeleted()) {
+                                Activity activity = oq.getActivity();
+                                ActivityResponseDTO activityDTO = new ActivityResponseDTO();
+                                activityDTO.setId(activity.getId());
+                                activityDTO.setActivityName(activity.getActivityName());
+                                activityDTOs.add(activityDTO);
+                            }
+                        }
+                    }
+                    planDTO.setListActivity(activityDTOs);
+                    
+                    planDTOs.add(planDTO);
+                    totalPrice += plan.getPrice();
+                }
+            }
+        }
+        
+        dto.setListPlan(planDTOs);
+        dto.setTotalPrice(totalPrice);
+        
+        return dto;
+    }
+
+   
 }

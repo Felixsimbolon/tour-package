@@ -12,10 +12,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
-
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Date;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/ordered-activities")
@@ -24,12 +24,34 @@ public class OrderedQuantityRestController {
     @Autowired
     private OrderedQuantityRestService orderedQuantityRestService;
 
-    @PostMapping("/create/{planId}")
+    @GetMapping("/plan/{planId}")
+    public ResponseEntity<BaseResponseDTO<List<OrderedQuantityResponseDTO>>> getOrderedActivitiesByPlan(@PathVariable UUID planId) {
+        try {
+            List<OrderedQuantityResponseDTO> orderedActivities = orderedQuantityRestService.getOrderedActivitiesByPlan(planId);
+            
+            BaseResponseDTO<List<OrderedQuantityResponseDTO>> response = new BaseResponseDTO<>();
+            response.setStatus(HttpStatus.OK.value());
+            response.setData(orderedActivities);
+            response.setMessage("Ordered activities retrieved successfully");
+            response.setTimestamp(Date.from(LocalDateTime.now().atZone(ZoneId.systemDefault()).toInstant()));
+            
+            return new ResponseEntity<>(response, HttpStatus.OK);
+        } catch (Exception e) {
+            BaseResponseDTO<List<OrderedQuantityResponseDTO>> response = new BaseResponseDTO<>();
+            response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
+            response.setData(null);
+            response.setMessage("An error occurred while retrieving ordered activities");
+            response.setTimestamp(Date.from(LocalDateTime.now().atZone(ZoneId.systemDefault()).toInstant()));
+            
+            return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    @PostMapping("/create")
     public ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> addOrderedQuantityToPlan(
-            @PathVariable UUID planId,
             @RequestBody CreateOrderedQuantityRequestDTO requestDTO) {
         try {
-            OrderedQuantityResponseDTO result = orderedQuantityRestService.addOrderedQuantityToPlan(planId, requestDTO);
+            OrderedQuantityResponseDTO result = orderedQuantityRestService.addOrderedQuantityToPlan(requestDTO);
             
             BaseResponseDTO<OrderedQuantityResponseDTO> response = new BaseResponseDTO<>();
             response.setStatus(HttpStatus.CREATED.value());
@@ -119,5 +141,18 @@ public class OrderedQuantityRestController {
             
             return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
         }
+    }
+    @GetMapping("/{orderedQuantityId}")
+    public ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> getOrderedQuantityById(
+            @PathVariable UUID orderedQuantityId) {
+        // Need to implement in service
+        var result = orderedQuantityRestService.getOrderedQuantityById(orderedQuantityId);
+        var response = new BaseResponseDTO<>(
+                HttpStatus.OK.value(),
+                "Ordered quantity retrieved successfully",
+                null,
+                result
+        );
+        return ResponseEntity.ok(response);
     }
 }

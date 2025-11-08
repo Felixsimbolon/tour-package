@@ -43,15 +43,27 @@ public class DataLoader {
             // Activity types based on the requirement
             String[] activityTypes = {"Flight", "Accommodation", "Vehicle Rental"};
             
+            // Counter untuk generate ID incremental
+            int activityCounter = 1;
+            
             // Generate 20 dummy activities
             for (int i = 0; i < 20; i++) {
                 String activityType = activityTypes[i % 3];
                 
+                // Generate ID dengan format FLT-001, FLT-002, dll
+                String activityId = String.format("FLT-%03d", activityCounter++);
+                
                 // Select random province and regency
                 String[] provinceCodes = provinceRegencies.keySet().toArray(new String[0]);
                 String randomProvinceCode = provinceCodes[faker.random().nextInt(provinceCodes.length)];
+                String randomProvinceCode2 = provinceCodes[faker.random().nextInt(provinceCodes.length)];
+
+                
                 List<String> regencies = provinceRegencies.get(randomProvinceCode);
+                List<String> regencies2 = provinceRegencies.get(randomProvinceCode2);
                 String randomRegency = regencies.get(faker.random().nextInt(regencies.size()));
+                String randomRegency2 = regencies2.get(faker.random().nextInt(regencies2.size()));
+
                 
                 // Get province name (assuming we have it from API, but for simplicity, we'll use code)
                 // Actually, we need province name too. Let's modify fetch to return Map<String, Map<String, List<String>>> or something
@@ -61,14 +73,21 @@ public class DataLoader {
                 Map<String, String> provinceNames = fetchProvinceNames();
                 
                 String provinceName = provinceNames.get(randomProvinceCode);
+                String provinceName2 = provinceNames.get(randomProvinceCode2);
+
                 String location = randomRegency + " (" + provinceName + ")";
-                
+                String location2= randomRegency2 + " (" + provinceName2 + ")";
+
                 // Generate dates ensuring start < end
                 LocalDateTime startDate = generateStartDate(faker);
                 LocalDateTime endDate = generateEndDate(faker, startDate);
+
+                if (activityType.equals("Accommodation")){
+                    location2 = location;
+                }
                 
                 Activity activity = Activity.builder()
-                        .id(UUID.randomUUID().toString())
+                        .id(activityId)  // Menggunakan format FLT-001, FLT-002, dll
                         .activityName(generateActivityName(faker, activityType))
                         .activityItem(generateActivityItem(faker, activityType))
                         .capacity(faker.number().numberBetween(10, 200))
@@ -76,8 +95,8 @@ public class DataLoader {
                         .activityType(activityType)
                         .startDate(startDate)
                         .endDate(endDate)
-                        .startLocation(location)
-                        .endLocation(location) // Assuming same location for simplicity
+                        .startLocation(location.toUpperCase())
+                        .endLocation(location2.toUpperCase()) // Assuming same location for simplicity
                         .build();
                 
                 activities.add(activity);
@@ -85,7 +104,7 @@ public class DataLoader {
 
             // Save all activities to database
             activityDb.saveAll(activities);
-            System.out.println("Generated " + activities.size() + " dummy activities.");
+            System.out.println("Generated " + activities.size() + " dummy activities with IDs: FLT-001 to FLT-" + String.format("%03d", activityCounter - 1));
         };
     }
 

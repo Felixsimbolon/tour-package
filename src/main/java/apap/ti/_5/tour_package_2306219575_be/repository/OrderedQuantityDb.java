@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -20,4 +21,11 @@ public interface OrderedQuantityDb extends JpaRepository<OrderedQuantity, UUID> 
     
     @Query("SELECT oq FROM OrderedQuantity oq WHERE oq.id = :id AND oq.deleted = false")
     Optional<OrderedQuantity> findByIdNotDeleted(@Param("id") UUID id);
+    
+    @Query("SELECT oq FROM OrderedQuantity oq WHERE oq.plan.id = :planId AND oq.deleted = false")
+    List<OrderedQuantity> findByPlanIdNotDeleted(@Param("planId") UUID planId);
+    // NEW: Sum ordered quota untuk plan tertentu (hanya yang tidak deleted)
+    @Query("SELECT COALESCE(SUM(oq.orderedQuota), 0) FROM OrderedQuantity oq " +
+           "WHERE oq.plan.id = :planId AND oq.deleted = false")
+    Integer sumOrderedQuotaByPlanIdNotDeleted(@Param("planId") UUID planId);
 }

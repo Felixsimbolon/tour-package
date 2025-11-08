@@ -34,4 +34,15 @@ public interface PackageDb extends JpaRepository<Package, String> {
 
     @Query("SELECT COUNT(p) FROM Package p WHERE p.status != 'Deleted'")
     Long countNotDeleted();
+
+    // New: Check if all plans in package are fulfilled
+    @Query("SELECT CASE WHEN COUNT(pl) = COUNT(CASE WHEN pl.status = 'Fulfilled' THEN 1 END) " +
+           "THEN true ELSE false END " +
+           "FROM Plan pl WHERE pl.packageEntity.id = :packageId AND pl.status != 'Deleted'")
+    boolean areAllPlansFulfilled(@Param("packageId") String packageId);
+    // New: Count unfulfilled plans in package
+    @Query("SELECT COUNT(pl) FROM Plan pl " +
+       "WHERE pl.packageEntity.id = :packageId AND pl.status != 'Deleted' AND pl.status = 'Unfulfilled'")
+    long countUnfulfilledPlans(@Param("packageId") String packageId);
+    
 }

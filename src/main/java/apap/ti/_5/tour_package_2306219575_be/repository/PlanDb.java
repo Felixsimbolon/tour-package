@@ -35,4 +35,10 @@ public interface PlanDb extends JpaRepository<Plan, UUID> {
     
     @Query("SELECT COUNT(p) FROM Plan p WHERE p.status != 'Deleted'")
     Long countNotDeleted();
+    // NEW: Query with eager loading of OrderedQuantities and Activity
+    @Query("SELECT DISTINCT p FROM Plan p " +
+           "LEFT JOIN FETCH p.orderedQuantities oq " +
+           "LEFT JOIN FETCH oq.activity " +
+           "WHERE p.packageEntity.id = :packageId AND p.status != 'Deleted'")
+    List<Plan> findByPackageIdWithOrderedQuantities(@Param("packageId") String packageId);
 }

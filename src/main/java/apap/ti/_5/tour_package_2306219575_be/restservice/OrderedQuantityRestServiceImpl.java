@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class OrderedQuantityRestServiceImpl implements OrderedQuantityRestService {
@@ -36,14 +37,27 @@ public class OrderedQuantityRestServiceImpl implements OrderedQuantityRestServic
 
     @Override
     @Transactional
-    public OrderedQuantityResponseDTO addOrderedQuantityToPlan(UUID planId, CreateOrderedQuantityRequestDTO requestDTO) {
+    public OrderedQuantityResponseDTO addOrderedQuantityToPlan(CreateOrderedQuantityRequestDTO requestDTO) {
+        // 0. Validasi request DTO
+        if (requestDTO.getPlanId() == null) {
+            throw new IllegalArgumentException("Plan ID cannot be null");
+        }
+        if (requestDTO.getActivityId() == null) {
+            throw new IllegalArgumentException("Activity ID cannot be null");
+        }
+        if (requestDTO.getOrderedQuota() == null || requestDTO.getOrderedQuota() <= 0) {
+            throw new IllegalArgumentException("Ordered quota must be greater than 0");
+        }
+
         // 1. Validasi Plan exists dan tidak deleted
-        Plan plan = planDb.findByIdNotDeleted(planId)
-                .orElseThrow(() -> new IllegalArgumentException("Plan not found with id: " + planId));
+        Plan plan = planDb.findByIdNotDeleted(requestDTO.getPlanId())
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found with id: " + requestDTO.getPlanId()));
 
         // 2. Validasi Package status harus Pending
-        Package packageEntity = packageDb.findByIdNotDeleted(plan.getPackageEntity().getId())
-                .orElseThrow(() -> new IllegalArgumentException("Package not found"));
+        Package packageEntity = plan.getPackageEntity();
+        if (packageEntity == null) {
+            throw new IllegalArgumentException("Package not found for this plan");
+        }
 
         if (!"Pending".equals(packageEntity.getStatus())) {
             throw new IllegalArgumentException("Can only add activities to plans in packages with status 'Pending'");
@@ -90,54 +104,52 @@ public class OrderedQuantityRestServiceImpl implements OrderedQuantityRestServic
             );
         }
 
-        // 8. Validasi Ordered Quota tidak boleh null atau <= 0
-        if (requestDTO.getOrderedQuota() == null || requestDTO.getOrderedQuota() <= 0) {
-            throw new IllegalArgumentException("Ordered quota must be greater than 0");
-        }
-
-        // 9. Validasi Ordered Quota tidak melebihi Activity Quota (Capacity)
+        // 8. Validasi Ordered Quota tidak melebihi Activity Capacity
         if (requestDTO.getOrderedQuota() > activity.getCapacity()) {
             throw new IllegalArgumentException(
-                String.format("Ordered quota (%d) exceeds activity quota/capacity (%d)", 
+                String.format("Ordered quota (%d) exceeds activity capacity (%d)", 
                     requestDTO.getOrderedQuota(), activity.getCapacity())
             );
         }
 
-        // 10. Validasi total Ordered Quantity tidak melebihi Quota Package
-        Integer currentTotalOrderedQuota = orderedQuantityDb.sumOrderedQuotaByPackageId(packageEntity.getId());
-        Integer newTotalOrderedQuota = currentTotalOrderedQuota + requestDTO.getOrderedQuota();
+        // 9. NEW LOGIC: Validasi total Ordered Quantity di PLAN ini tidak melebihi Package Quota
+        Integer currentPlanOrderedQuota = orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId());
+        Integer newPlanOrderedQuota = currentPlanOrderedQuota + requestDTO.getOrderedQuota();
 
-        if (newTotalOrderedQuota > packageEntity.getQuota()) {
+        if (newPlanOrderedQuota > packageEntity.getQuota()) {
             throw new IllegalArgumentException(
-                String.format("Total ordered quota (%d) would exceed package quota (%d). Current total: %d", 
-                    newTotalOrderedQuota, packageEntity.getQuota(), currentTotalOrderedQuota)
+                String.format("Total ordered quota for this plan (%d) would exceed package quota (%d). Current plan total: %d", 
+                    newPlanOrderedQuota, packageEntity.getQuota(), currentPlanOrderedQuota)
             );
         }
 
-        // 11. Create OrderedQuantity
+        // 10. Create OrderedQuantity
         OrderedQuantity orderedQuantity = OrderedQuantity.builder()
                 .plan(plan)
                 .activity(activity)
                 .orderedQuota(requestDTO.getOrderedQuota())
-                .quota(activity.getCapacity()) // Copy quota dari Activity
+                .quota(activity.getCapacity())
+                .price(activity.getPrice())
+                .startDate(activity.getStartDate())
+                .endDate(activity.getEndDate())
                 .deleted(false)
                 .build();
 
         OrderedQuantity savedOrderedQuantity = orderedQuantityDb.save(orderedQuantity);
 
-        // 12. Update Plan price (tambahkan harga activity * ordered quota)
+        // 11. Update Plan price (tambahkan harga activity * ordered quota)
         Long additionalPrice = activity.getPrice() * requestDTO.getOrderedQuota();
-        plan.setPrice(plan.getPrice() + additionalPrice);
-
-        // 13. Update Plan status berdasarkan total ordered quota
+        Long currentPlanPrice = plan.getPrice() != null ? plan.getPrice() : 0L;
+        plan.setPrice(currentPlanPrice + additionalPrice);
+        
+        // 12. Update Plan status (Fulfilled jika sum = package quota)
         updatePlanStatus(plan, packageEntity);
-
         planDb.save(plan);
 
-        // 14. Update Package price
+        // 13. Update Package price
         updatePackagePrice(packageEntity);
 
-        // 15. Convert to response DTO
+        // 14. Convert to response DTO
         Long total = activity.getPrice() * savedOrderedQuantity.getOrderedQuota();
 
         return OrderedQuantityResponseDTO.builder()
@@ -150,6 +162,7 @@ public class OrderedQuantityRestServiceImpl implements OrderedQuantityRestServic
                 .quota(savedOrderedQuantity.getQuota())
                 .orderedQuota(savedOrderedQuantity.getOrderedQuota())
                 .total(total)
+                .deleted(savedOrderedQuantity.getDeleted())
                 .build();
     }
 
@@ -164,10 +177,13 @@ public class OrderedQuantityRestServiceImpl implements OrderedQuantityRestServic
         Activity activity = orderedQuantity.getActivity();
         Package packageEntity = plan.getPackageEntity();
 
-        // 2. Validasi Package status harus Pending
+        // 2. Validasi Package status
         if (!"Pending".equals(packageEntity.getStatus())) {
             throw new IllegalArgumentException("Can only edit ordered quantities in packages with status 'Pending'");
         }
+
+        // 2a. NEW: Validasi Plan status - bisa edit meskipun Fulfilled
+        // Tidak ada validasi plan status, tetap bisa edit
 
         // 3. Validasi Ordered Quota tidak boleh null atau <= 0
         if (requestDTO.getOrderedQuota() == null || requestDTO.getOrderedQuota() <= 0) {
@@ -182,21 +198,21 @@ public class OrderedQuantityRestServiceImpl implements OrderedQuantityRestServic
             );
         }
 
-        // 5. Validasi total Ordered Quantity tidak melebihi Quota Package
-        Integer currentTotalOrderedQuota = orderedQuantityDb.sumOrderedQuotaByPackageId(packageEntity.getId());
+        // 5. NEW LOGIC: Validasi total Ordered Quantity di PLAN ini tidak melebihi Package Quota
+        Integer currentPlanOrderedQuota = orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId());
         Integer oldOrderedQuota = orderedQuantity.getOrderedQuota();
-        Integer newTotalOrderedQuota = currentTotalOrderedQuota - oldOrderedQuota + requestDTO.getOrderedQuota();
+        Integer newPlanOrderedQuota = currentPlanOrderedQuota - oldOrderedQuota + requestDTO.getOrderedQuota();
 
-        if (newTotalOrderedQuota > packageEntity.getQuota()) {
+        if (newPlanOrderedQuota > packageEntity.getQuota()) {
             throw new IllegalArgumentException(
-                String.format("Total ordered quota (%d) would exceed package quota (%d). Current total: %d", 
-                    newTotalOrderedQuota, packageEntity.getQuota(), currentTotalOrderedQuota)
+                String.format("Total ordered quota for this plan (%d) would exceed package quota (%d). Current plan total: %d", 
+                    newPlanOrderedQuota, packageEntity.getQuota(), currentPlanOrderedQuota)
             );
         }
 
         // 6. Update Plan price (kurangi harga lama, tambah harga baru)
-        Long oldPrice = activity.getPrice() * oldOrderedQuota;
-        Long newPrice = activity.getPrice() * requestDTO.getOrderedQuota();
+        Long oldPrice = orderedQuantity.getPrice() * oldOrderedQuota;
+        Long newPrice = orderedQuantity.getPrice() * requestDTO.getOrderedQuota();
         plan.setPrice(plan.getPrice() - oldPrice + newPrice);
 
         // 7. Update OrderedQuantity
@@ -211,18 +227,19 @@ public class OrderedQuantityRestServiceImpl implements OrderedQuantityRestServic
         updatePackagePrice(packageEntity);
 
         // 10. Convert to response DTO
-        Long total = activity.getPrice() * updatedOrderedQuantity.getOrderedQuota();
+        Long total = updatedOrderedQuantity.getPrice() * updatedOrderedQuantity.getOrderedQuota();
 
         return OrderedQuantityResponseDTO.builder()
                 .id(updatedOrderedQuantity.getId())
                 .activityId(activity.getId())
                 .activityName(activity.getActivityName())
-                .startDate(activity.getStartDate())
-                .endDate(activity.getEndDate())
-                .price(activity.getPrice())
+                .startDate(updatedOrderedQuantity.getStartDate())
+                .endDate(updatedOrderedQuantity.getEndDate())
+                .price(updatedOrderedQuantity.getPrice())
                 .quota(updatedOrderedQuantity.getQuota())
                 .orderedQuota(updatedOrderedQuantity.getOrderedQuota())
                 .total(total)
+                .deleted(updatedOrderedQuantity.getDeleted())
                 .build();
     }
 
@@ -234,51 +251,115 @@ public class OrderedQuantityRestServiceImpl implements OrderedQuantityRestServic
                 .orElseThrow(() -> new IllegalArgumentException("Ordered quantity not found with id: " + orderedQuantityId));
 
         Plan plan = orderedQuantity.getPlan();
-        Activity activity = orderedQuantity.getActivity();
         Package packageEntity = plan.getPackageEntity();
 
-        // 2. Validasi Package status harus Pending
+        // 2. Validasi Package status
         if (!"Pending".equals(packageEntity.getStatus())) {
             throw new IllegalArgumentException("Can only delete ordered quantities in packages with status 'Pending'");
         }
 
-        // 3. Update Plan price (kurangi harga)
-        Long priceToRemove = activity.getPrice() * orderedQuantity.getOrderedQuota();
+        // 2a. NEW: Bisa delete meskipun Plan Fulfilled (akan berubah ke Unfulfilled)
+
+        // 3. Simpan harga yang akan dihapus untuk komputasi
+        Long priceToRemove = orderedQuantity.getPrice() * orderedQuantity.getOrderedQuota();
+        
+        // 4. Update Plan price (kurangi harga)
         plan.setPrice(plan.getPrice() - priceToRemove);
 
-        // 4. Soft delete OrderedQuantity
+        // 5. Soft delete OrderedQuantity (TIDAK remove dari plan list)
         orderedQuantity.setDeleted(true);
         orderedQuantityDb.save(orderedQuantity);
 
-        // 5. Update Plan status
+        // 6. Update Plan status (akan berubah ke Unfulfilled jika total < package quota)
         updatePlanStatus(plan, packageEntity);
         planDb.save(plan);
 
-        // 6. Update Package price
+        // 7. Update Package price
         updatePackagePrice(packageEntity);
     }
 
-    // Helper method to update plan status
+    // NEW METHOD: Update status satu Plan berdasarkan total OrderedQuota dalam Plan tersebut
     private void updatePlanStatus(Plan plan, Package packageEntity) {
-        Integer planTotalOrderedQuota = orderedQuantityDb.sumOrderedQuotaByPlanId(plan.getId());
+        // Hitung total OrderedQuota dari Plan ini saja (yang tidak deleted)
+        Integer planTotalOrderedQuota = orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId());
         
-        if (planTotalOrderedQuota >= packageEntity.getQuota()) {
+        // Tentukan status berdasarkan kondisi:
+        // Jika total OrderedQuota PLAN == Package Quota, maka Plan = Fulfilled
+        // Jika tidak, maka Plan = Unfulfilled
+        if (planTotalOrderedQuota != null && planTotalOrderedQuota.equals(packageEntity.getQuota())) {
             plan.setStatus("Fulfilled");
         } else {
             plan.setStatus("Unfulfilled");
         }
     }
 
-    // Helper method to update package price
+    // Helper method untuk hanya hitung price dari plan yang tidak deleted
     private void updatePackagePrice(Package packageEntity) {
-        List<Plan> allPlans = planDb.findByPackageIdNotDeleted(packageEntity.getId());
+        // Hanya ambil Plan yang TIDAK deleted
+        List<Plan> activePlans = planDb.findByPackageIdNotDeleted(packageEntity.getId());
         Long packageTotalPrice = 0L;
         
-        for (Plan p : allPlans) {
-            packageTotalPrice += p.getPrice();
+        for (Plan p : activePlans) {
+            Long planPrice = p.getPrice() != null ? p.getPrice() : 0L;
+            packageTotalPrice += planPrice;
         }
         
         packageEntity.setPrice(packageTotalPrice);
         packageDb.save(packageEntity);
+    }
+
+    @Override
+    public List<OrderedQuantityResponseDTO> getOrderedActivitiesByPlan(UUID planId) {
+        // 1. Validasi Plan exists
+        Plan plan = planDb.findByIdNotDeleted(planId)
+                .orElseThrow(() -> new IllegalArgumentException("Plan not found with id: " + planId));
+
+        // 2. Get all ordered quantities for this plan (not deleted)
+        List<OrderedQuantity> orderedQuantities = orderedQuantityDb.findByPlanIdNotDeleted(planId);
+
+        // 3. Convert to DTO
+        return orderedQuantities.stream()
+                .map(oq -> {
+                    Long total = oq.getPrice() * oq.getOrderedQuota();
+                    return OrderedQuantityResponseDTO.builder()
+                            .id(oq.getId())
+                            .activityId(oq.getActivity().getId())
+                            .activityName(oq.getActivity().getActivityName())
+                            .startDate(oq.getStartDate())
+                            .endDate(oq.getEndDate())
+                            .price(oq.getPrice())
+                            .quota(oq.getQuota())
+                            .orderedQuota(oq.getOrderedQuota())
+                            .total(total)
+                            .deleted(oq.getDeleted())
+                            .build();
+                })
+                .collect(Collectors.toList());
+    }
+    // Add this method to OrderedQuantityRestServiceImpl.java
+
+    @Override
+    public OrderedQuantityResponseDTO getOrderedQuantityById(UUID orderedQuantityId) {
+        // 1. Validasi OrderedQuantity exists dan tidak deleted
+        OrderedQuantity orderedQuantity = orderedQuantityDb.findByIdNotDeleted(orderedQuantityId)
+                .orElseThrow(() -> new IllegalArgumentException("Ordered quantity not found with id: " + orderedQuantityId));
+
+        Activity activity = orderedQuantity.getActivity();
+        
+        // 2. Convert to DTO
+        Long total = orderedQuantity.getPrice() * orderedQuantity.getOrderedQuota();
+
+        return OrderedQuantityResponseDTO.builder()
+                .id(orderedQuantity.getId())
+                .activityId(activity.getId())
+                .activityName(activity.getActivityName())
+                .startDate(orderedQuantity.getStartDate())
+                .endDate(orderedQuantity.getEndDate())
+                .price(orderedQuantity.getPrice())
+                .quota(orderedQuantity.getQuota())
+                .orderedQuota(orderedQuantity.getOrderedQuota())
+                .total(total)
+                .deleted(orderedQuantity.getDeleted())
+                .build();
     }
 }

@@ -3,6 +3,7 @@ package apap.ti._5.tour_package_2306219575_be.restservice;
 import apap.ti._5.tour_package_2306219575_be.model.Package;
 import apap.ti._5.tour_package_2306219575_be.model.Plan;
 import apap.ti._5.tour_package_2306219575_be.model.OrderedQuantity;
+import apap.ti._5.tour_package_2306219575_be.repository.OrderedQuantityDb;
 import apap.ti._5.tour_package_2306219575_be.repository.PackageDb;
 import apap.ti._5.tour_package_2306219575_be.repository.PlanDb;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.plan.CreatePlanRequestDTO;
@@ -28,6 +29,9 @@ public class PlanRestServiceImpl implements PlanRestService {
 
     @Autowired
     private PackageDb packageDb;
+
+    @Autowired
+    private OrderedQuantityDb orderedQuantityDb;
 
 
     @Override
@@ -169,9 +173,10 @@ public class PlanRestServiceImpl implements PlanRestService {
             throw new IllegalArgumentException("Only plans in packages with status 'Pending' can be updated");
         }
 
-        // Validasi plan tidak boleh memiliki OrderedQuantity
-        if (plan.getOrderedQuantities() != null && !plan.getOrderedQuantities().isEmpty()) {
-            throw new IllegalArgumentException("Cannot update plan that has ordered quantities");
+        for (OrderedQuantity oq : plan.getOrderedQuantities()) {
+            if (!oq.getDeleted()) {
+                throw new IllegalArgumentException("Cannot update plan that has ordered quantities");
+            }
         }
 
         // Validasi input tidak boleh null atau kosong
@@ -244,42 +249,53 @@ public class PlanRestServiceImpl implements PlanRestService {
         if (!"Pending".equals(packageEntity.getStatus())) {
             throw new IllegalArgumentException("Only plans in packages with status 'Pending' can be deleted");
         }
-        packageEntity.getListPlan().remove(plan);
-        Package savedPackage = packageDb.save(packageEntity);
 
-        // Soft delete - ubah status menjadi Deleted
+        // 1. Get all ordered quantities for this plan (yang tidak deleted)
+        List<OrderedQuantity> orderedQuantities = orderedQuantityDb.findByPlanIdNotDeleted(plan.getId());
+        
+        // 2. Soft delete each ordered quantity (TIDAK remove dari list)
+        for (OrderedQuantity oq : orderedQuantities) {
+            oq.setDeleted(true);
+            orderedQuantityDb.save(oq);
+        }
+        
+        // 3. Simpan harga plan sebelum di-reset untuk update package price
+        Long planPrice = plan.getPrice() != null ? plan.getPrice() : 0L;
+        
+        // 4. Soft delete plan (TIDAK remove dari package list)
         plan.setStatus("Deleted");
+        plan.setPrice(0L); // Reset price saat delete
         Plan deletedPlan = planDb.save(plan);
+        
+        // 5. Update package price (kurangi harga plan yang dihapus)
+        updatePackagePriceAfterPlanDelete(packageEntity);
 
         return convertToPlanDetailResponseDTO(deletedPlan);
     }
 
-    private PlanListResponseDTO convertToPlanListResponseDTO(Plan plan) {
-        // Count activities from OrderedQuantity
-        Integer activitiesCount = 0;
-        if (plan.getOrderedQuantities() != null) {
-            activitiesCount = plan.getOrderedQuantities().size();
+    // Helper method untuk update package price setelah plan dihapus
+    private void updatePackagePriceAfterPlanDelete(Package packageEntity) {
+        // Ambil semua plan yang TIDAK deleted
+        List<Plan> activePlans = planDb.findByPackageIdNotDeleted(packageEntity.getId());
+        
+        Long packageTotalPrice = 0L;
+        for (Plan p : activePlans) {
+            Long planPrice = p.getPrice() != null ? p.getPrice() : 0L;
+            packageTotalPrice += planPrice;
         }
-
-        return PlanListResponseDTO.builder()
-                .id(plan.getId())
-                .planName(plan.getPlanName())
-                .activityType(plan.getActivityType())
-                .price(plan.getPrice())
-                .startDate(plan.getStartDate())
-                .endDate(plan.getEndDate())
-                .startLocation(plan.getStartLocation())
-                .endLocation(plan.getEndLocation())
-                .status(plan.getStatus())
-                .activitiesCount(activitiesCount)
-                .build();
+        
+        packageEntity.setPrice(packageTotalPrice);
+        packageDb.save(packageEntity);
     }
 
+    // Update helper method untuk filter ordered quantities yang tidak deleted
+        // Update convertToPlanDetailResponseDTO method
     private PlanDetailResponseDTO convertToPlanDetailResponseDTO(Plan plan) {
-        // Convert OrderedQuantities to DTO
+    // Convert OrderedQuantities to DTO (HANYA yang tidak deleted)
         List<OrderedQuantityResponseDTO> orderedQuantitiesDTO = null;
         if (plan.getOrderedQuantities() != null && !plan.getOrderedQuantities().isEmpty()) {
             orderedQuantitiesDTO = plan.getOrderedQuantities().stream()
+                    .filter(oq -> !oq.getDeleted()) // Filter hanya yang tidak deleted
                     .map(this::convertToOrderedQuantityResponseDTO)
                     .collect(Collectors.toList());
         }
@@ -296,14 +312,38 @@ public class PlanRestServiceImpl implements PlanRestService {
                 .status(plan.getStatus())
                 .packageId(plan.getPackageEntity().getId())
                 .packageName(plan.getPackageEntity().getPackageName())
+                .packageStatus(plan.getPackageEntity().getStatus())
+                .packageStartDate(plan.getPackageEntity().getStartDate()) // NEW
+                .packageEndDate(plan.getPackageEntity().getEndDate())     // NEW
                 .orderedQuantities(orderedQuantitiesDTO)
                 .build();
     }
 
+    // Update helper method untuk count activities yang tidak deleted
+    private PlanListResponseDTO convertToPlanListResponseDTO(Plan plan) {
+        // Count activities from OrderedQuantity (HANYA yang tidak deleted)
+        Integer activitiesCount = 0;
+        if (plan.getOrderedQuantities() != null) {
+            activitiesCount = (int) plan.getOrderedQuantities().stream()
+                    .filter(oq -> !oq.getDeleted())
+                    .count();
+        }
+
+        return PlanListResponseDTO.builder()
+                .id(plan.getId())
+                .planName(plan.getPlanName())
+                .activityType(plan.getActivityType())
+                .price(plan.getPrice())
+                .startDate(plan.getStartDate())
+                .endDate(plan.getEndDate())
+                .startLocation(plan.getStartLocation())
+                .endLocation(plan.getEndLocation())
+                .status(plan.getStatus())
+                .activitiesCount(activitiesCount)
+                .build();
+    }
+
     private OrderedQuantityResponseDTO convertToOrderedQuantityResponseDTO(OrderedQuantity orderedQuantity) {
-        // Get activity details using ActivityRestService
-        String activityId = orderedQuantity.getActivity().getId();
-        
         // Calculate total
         Long total = orderedQuantity.getActivity().getPrice() * orderedQuantity.getOrderedQuota();
 
@@ -316,6 +356,7 @@ public class PlanRestServiceImpl implements PlanRestService {
                 .price(orderedQuantity.getActivity().getPrice())
                 .quota(orderedQuantity.getActivity().getCapacity())
                 .orderedQuota(orderedQuantity.getOrderedQuota())
+                .deleted(orderedQuantity.getDeleted())
                 .total(total)
                 .build();
     }
