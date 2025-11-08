@@ -24,14 +24,18 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PlanRestServiceImpl implements PlanRestService {
 
-    @Autowired
-    private PlanDb planDb;
+    private final PlanDb planDb;
+    private final PackageDb packageDb;
+    private final OrderedQuantityDb orderedQuantityDb;
 
-    @Autowired
-    private PackageDb packageDb;
-
-    @Autowired
-    private OrderedQuantityDb orderedQuantityDb;
+    public PlanRestServiceImpl(
+            PlanDb planDb,
+            PackageDb packageDb,
+            OrderedQuantityDb orderedQuantityDb) {
+        this.planDb = planDb;
+        this.packageDb = packageDb;
+        this.orderedQuantityDb = orderedQuantityDb;
+    }
 
 
     @Override

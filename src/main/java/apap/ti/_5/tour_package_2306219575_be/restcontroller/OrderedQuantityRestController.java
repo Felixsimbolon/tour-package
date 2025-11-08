@@ -21,8 +21,11 @@ import java.util.List;
 @RequestMapping("/api/ordered-activities")
 public class OrderedQuantityRestController {
 
-    @Autowired
-    private OrderedQuantityRestService orderedQuantityRestService;
+    private final OrderedQuantityRestService orderedQuantityRestService;
+
+    public OrderedQuantityRestController(OrderedQuantityRestService orderedQuantityRestService) {
+        this.orderedQuantityRestService = orderedQuantityRestService;
+    }
 
     @GetMapping("/plan/{planId}")
     public ResponseEntity<BaseResponseDTO<List<OrderedQuantityResponseDTO>>> getOrderedActivitiesByPlan(@PathVariable UUID planId) {

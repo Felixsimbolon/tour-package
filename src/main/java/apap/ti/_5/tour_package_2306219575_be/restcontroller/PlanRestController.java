@@ -22,8 +22,11 @@ import java.util.UUID;
 @RequestMapping("/api")
 public class PlanRestController {
 
-    @Autowired
-    private PlanRestService planRestService;
+    private final PlanRestService planRestService;
+
+    public PlanRestController(PlanRestService planRestService) {
+        this.planRestService = planRestService;
+    }
 
     @PostMapping("/package/{packageId}/plans/create")
     public ResponseEntity<BaseResponseDTO<CreatePlanResponseDTO>> createPlan(

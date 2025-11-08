@@ -29,17 +29,21 @@ import java.util.stream.Collectors;
 @Service
 public class PackageRestServiceImpl implements PackageRestService {
 
-    @Autowired
-    private PackageDb packageDb;
-    
-    @Autowired
-    private PlanDb planDb;
+    private final PackageDb packageDb;
+    private final PlanDb planDb;
+    private final OrderedQuantityDb orderedQuantityDb;
+    private final ActivityDb activityDb;
 
-    @Autowired
-    private OrderedQuantityDb orderedQuantityDb;
-
-    @Autowired
-    private ActivityDb activityDb;
+    public PackageRestServiceImpl(
+            PackageDb packageDb,
+            PlanDb planDb,
+            OrderedQuantityDb orderedQuantityDb,
+            ActivityDb activityDb) {
+        this.packageDb = packageDb;
+        this.planDb = planDb;
+        this.orderedQuantityDb = orderedQuantityDb;
+        this.activityDb = activityDb;
+    }
 
     @Override
     @Transactional

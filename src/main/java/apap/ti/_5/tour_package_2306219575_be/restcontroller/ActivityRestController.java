@@ -19,8 +19,11 @@ import java.util.UUID;
 @RequestMapping("/api/activities")
 public class ActivityRestController {
 
-    @Autowired
-    private ActivityRestService activityRestService;
+    private final ActivityRestService activityRestService;
+
+    public ActivityRestController(ActivityRestService activityRestService) {
+        this.activityRestService = activityRestService;
+    }
 
     @GetMapping("/plan/{planId}")
     public ResponseEntity<BaseResponseDTO<List<ActivityResponseDTO>>> getActivitiesForPlan(@PathVariable UUID planId) {

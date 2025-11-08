@@ -183,15 +183,19 @@ public class DataLoader {
     }
 
     private LocalDateTime generateStartDate(Faker faker) {
-        return LocalDateTime.ofInstant(
-                faker.date().future(30, TimeUnit.DAYS).toInstant(),
+        LocalDateTime startDate = LocalDateTime.ofInstant(
+                faker.date().past(1830, TimeUnit.DAYS).toInstant(), // Menghasilkan tanggal dalam 1 tahun terakhir
                 ZoneId.systemDefault()
         );
+        // Set seconds dan nanoseconds ke 0
+        return startDate.withSecond(0).withNano(0);
     }
 
     private LocalDateTime generateEndDate(Faker faker, LocalDateTime startDate) {
-        // Ensure endDate is after startDate, between 1-30 days later
-        int daysToAdd = faker.number().numberBetween(1, 31);
-        return startDate.plusDays(daysToAdd);
+    // Pastikan endDate setelah startDate, antara 1-30 hari kemudian
+        int daysToAdd = faker.number().numberBetween(1, 61);
+        LocalDateTime endDate = startDate.plusDays(daysToAdd);
+        // Set seconds dan nanoseconds ke 0
+        return endDate.withSecond(0).withNano(0);
     }
 }

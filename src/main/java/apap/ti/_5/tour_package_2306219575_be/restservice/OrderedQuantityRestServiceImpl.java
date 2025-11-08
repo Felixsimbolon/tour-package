@@ -23,17 +23,21 @@ import java.util.stream.Collectors;
 @Service
 public class OrderedQuantityRestServiceImpl implements OrderedQuantityRestService {
 
-    @Autowired
-    private OrderedQuantityDb orderedQuantityDb;
+    private final OrderedQuantityDb orderedQuantityDb;
+    private final PlanDb planDb;
+    private final ActivityDb activityDb;
+    private final PackageDb packageDb;
 
-    @Autowired
-    private PlanDb planDb;
-
-    @Autowired
-    private ActivityDb activityDb;
-
-    @Autowired
-    private PackageDb packageDb;
+    public OrderedQuantityRestServiceImpl(
+            OrderedQuantityDb orderedQuantityDb,
+            PlanDb planDb,
+            ActivityDb activityDb,
+            PackageDb packageDb) {
+        this.orderedQuantityDb = orderedQuantityDb;
+        this.planDb = planDb;
+        this.activityDb = activityDb;
+        this.packageDb = packageDb;
+    }
 
     @Override
     @Transactional

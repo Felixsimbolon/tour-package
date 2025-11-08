@@ -22,8 +22,11 @@ import java.util.List;
 @RequestMapping("/api/package")
 public class PackageRestController {
 
-    @Autowired
-    private PackageRestService packageRestService;
+    private final PackageRestService packageRestService;
+
+    public PackageRestController(PackageRestService packageRestService) {
+        this.packageRestService = packageRestService;
+    }
 
     @PostMapping("/create")
     public ResponseEntity<BaseResponseDTO<Package>> createPackage(

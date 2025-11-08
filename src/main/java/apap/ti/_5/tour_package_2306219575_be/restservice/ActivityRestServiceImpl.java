@@ -16,11 +16,13 @@ import java.util.stream.Collectors;
 @Service
 public class ActivityRestServiceImpl implements ActivityRestService {
 
-    @Autowired
-    private ActivityDb activityDb;
+    private final ActivityDb activityDb;
+    private final PlanDb planDb;
 
-    @Autowired
-    private PlanDb planDb;
+    public ActivityRestServiceImpl(ActivityDb activityDb, PlanDb planDb) {
+        this.activityDb = activityDb;
+        this.planDb = planDb;
+    }
 
     @Override
     public List<ActivityResponseDTO> getActivitiesForPlan(UUID planId) {
