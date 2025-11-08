@@ -55,4 +55,27 @@ public class ActivityRestServiceImpl implements ActivityRestService {
                         .build())
                 .collect(Collectors.toList());
     }
+    // ...existing code...
+
+    @Override
+    public List<ActivityResponseDTO> getAllActivities() {
+        // Get all activities from database
+        List<Activity> activities = activityDb.findAll();
+        
+        // Convert to DTO
+        return activities.stream()
+                .map(activity -> ActivityResponseDTO.builder()
+                        .id(activity.getId())
+                        .activityName(activity.getActivityName())
+                        .activityItem(activity.getActivityItem())
+                        .capacity(activity.getCapacity())
+                        .price(activity.getPrice())
+                        .activityType(activity.getActivityType())
+                        .startDate(activity.getStartDate())
+                        .endDate(activity.getEndDate())
+                        .startLocation(activity.getStartLocation())
+                        .endLocation(activity.getEndLocation())
+                        .build())
+                .collect(Collectors.toList());
+    }
 }

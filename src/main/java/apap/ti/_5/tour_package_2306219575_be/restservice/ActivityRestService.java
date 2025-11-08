@@ -7,4 +7,6 @@ import java.util.UUID;
 
 public interface ActivityRestService {
     List<ActivityResponseDTO> getActivitiesForPlan(UUID planId);
+    List<ActivityResponseDTO> getAllActivities(); // Add this
+
 }

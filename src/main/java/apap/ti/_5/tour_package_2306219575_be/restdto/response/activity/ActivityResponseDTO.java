@@ -15,7 +15,7 @@ public class ActivityResponseDTO {
     private String id;
     private String activityName;
     private String activityItem;
-    private Integer capacity;
+    private int capacity;
     private Long price;
     private String activityType;
     private LocalDateTime startDate;

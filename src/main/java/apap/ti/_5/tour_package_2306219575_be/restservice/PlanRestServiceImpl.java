@@ -364,4 +364,25 @@ public class PlanRestServiceImpl implements PlanRestService {
                 .total(total)
                 .build();
     }
+    // ...existing code...
+
+    @Override
+    @Transactional(readOnly = true)
+    public CreatePlanResponseDTO getCreatePlanForm(String packageId) {
+        // Validasi package exists dan tidak deleted
+        Package packageEntity = packageDb.findByIdNotDeleted(packageId)
+                .orElseThrow(() -> new IllegalArgumentException("Package not found with id: " + packageId));
+
+        // Validasi package status harus Pending
+        if (!"Pending".equals(packageEntity.getStatus())) {
+            throw new IllegalArgumentException("Only packages with status 'Pending' can add new plans");
+        }
+
+        // Return form data dengan informasi package
+        return CreatePlanResponseDTO.builder()
+                .packageId(packageEntity.getId())
+                .build();
+    }
+
+    // ...existing code...
 }

@@ -16,4 +16,6 @@ public interface PlanRestService {
     PlanDetailResponseDTO getPlanForEdit(UUID planId);
     PlanDetailResponseDTO updatePlan(UUID planId, UpdatePlanRequestDTO requestDTO);
     PlanDetailResponseDTO deletePlan(UUID planId);
+    CreatePlanResponseDTO getCreatePlanForm(String packageId);
+
 }

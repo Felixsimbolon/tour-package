@@ -206,5 +206,39 @@ public class PlanRestController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
     }
+    // ...existing code...
+
+    @GetMapping("/package/{packageId}/plans/create")
+    public ResponseEntity<BaseResponseDTO<CreatePlanResponseDTO>> getCreatePlanForm(
+            @PathVariable String packageId) {
+        try {
+            // Validasi package exists dan status Pending
+            CreatePlanResponseDTO formData = planRestService.getCreatePlanForm(packageId);
+            
+            BaseResponseDTO<CreatePlanResponseDTO> response = new BaseResponseDTO<>();
+            response.setStatus(HttpStatus.OK.value());
+            response.setMessage("Create plan form data retrieved successfully");
+            response.setData(formData);
+            response.setTimestamp(Date.from(LocalDateTime.now().atZone(ZoneId.systemDefault()).toInstant()));
+            
+            return ResponseEntity.ok(response);
+        } catch (IllegalArgumentException e) {
+            BaseResponseDTO<CreatePlanResponseDTO> response = new BaseResponseDTO<>();
+            response.setStatus(HttpStatus.BAD_REQUEST.value());
+            response.setMessage(e.getMessage());
+            response.setTimestamp(Date.from(LocalDateTime.now().atZone(ZoneId.systemDefault()).toInstant()));
+            
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+        } catch (Exception e) {
+            BaseResponseDTO<CreatePlanResponseDTO> response = new BaseResponseDTO<>();
+            response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
+            response.setMessage("Failed to get create plan form: " + e.getMessage());
+            response.setTimestamp(Date.from(LocalDateTime.now().atZone(ZoneId.systemDefault()).toInstant()));
+            
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+// ...existing code...
     
 }

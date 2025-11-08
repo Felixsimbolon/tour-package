@@ -22,5 +22,5 @@ public class CreatePlanResponseDTO {
     private String startLocation;
     private String endLocation;
     private String status;
-    private String packageId;
+    private String packageId;  // Add this field
 }

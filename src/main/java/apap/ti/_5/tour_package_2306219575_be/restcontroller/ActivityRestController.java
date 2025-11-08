@@ -55,4 +55,31 @@ public class ActivityRestController {
             return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
+    // Get activities for plan (existing method)
+    // ...existing code...
+
+// Get ALL activities (no filter)
+    @GetMapping
+    public ResponseEntity<BaseResponseDTO<List<ActivityResponseDTO>>> getAllActivities() {
+        try {
+            List<ActivityResponseDTO> activities = activityRestService.getAllActivities();
+            
+            BaseResponseDTO<List<ActivityResponseDTO>> response = new BaseResponseDTO<>();
+            response.setStatus(HttpStatus.OK.value());
+            response.setMessage("All activities retrieved successfully");
+            response.setData(activities);
+            response.setTimestamp(Date.from(LocalDateTime.now().atZone(ZoneId.systemDefault()).toInstant()));
+            
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            BaseResponseDTO<List<ActivityResponseDTO>> response = new BaseResponseDTO<>();
+            response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
+            response.setMessage("Failed to retrieve activities: " + e.getMessage());
+            response.setTimestamp(Date.from(LocalDateTime.now().atZone(ZoneId.systemDefault()).toInstant()));
+            
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+// ...existing code (keep the /plan/{planId} endpoint as is)...
 }
