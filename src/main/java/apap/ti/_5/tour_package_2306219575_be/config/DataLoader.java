@@ -95,8 +95,8 @@ public class DataLoader {
                         .activityType(activityType)
                         .startDate(startDate)
                         .endDate(endDate)
-                        .startLocation(location.toUpperCase())
-                        .endLocation(location2.toUpperCase()) // Assuming same location for simplicity
+                        .startLocation(location)
+                        .endLocation(location2) // Assuming same location for simplicity
                         .build();
                 
                 activities.add(activity);
