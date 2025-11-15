@@ -1,7 +1,28 @@
+# spring:
+#     config:
+#         import: optional:file:.env[.properties]
+#     datasource:
+#         url: ${DATABASE_URL_DEV}
+#         username: ${DEV_USERNAME}
+#         password: ${DEV_PASSWORD}
 spring:
-    config:
-        import: optional:file:.env[.properties]
-    datasource:
-        url: ${DATABASE_URL_DEV}
-        username: ${DEV_USERNAME}
-        password: ${DEV_PASSWORD}
+  datasource:
+    url: jdbc:postgresql://localhost:35002/tour-package-dev-2
+    username: tour-package-dev-2
+    password: CLI-825.2025X
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+
+server:
+  port: 8081
+
+external:
+  tour-package-be-url: http://tour-package-be-1:8080
+
+tour-package-be-2:
+  app:
+    jwtSecret: "tKUDHJlAOPnlEcUvgppGuFBEGiRxVrdtfzIu"
+    jwtExpirationMs: 86400000

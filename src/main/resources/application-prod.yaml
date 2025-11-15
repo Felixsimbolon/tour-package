@@ -5,3 +5,15 @@ spring:
         url: ${DATABASE_URL_PROD} 
         username: ${PROD_USERNAME}
         password: ${PROD_PASSWORD}
+    jpa:
+        hibernate:
+            ddl-auto: update
+        show-sql: false
+
+tour-package-2306219575-be-2:
+    app:
+        jwtSecret: "${JWT_SECRET_KEY}"
+        jwtExpirationMs: 86400000
+
+external:
+    tour-package-be-url: "${EXTERNAL_TOUR_PACKAGE_BE_URL:http://tour-package-be-1:8080}"

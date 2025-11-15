@@ -1,0 +1,18 @@
+services:
+  tour-package-db-2:
+    image: postgres:17.5-alpine
+    ports:
+      - "35002:5432"
+    restart: "no"
+    env_file:
+      - .env
+    environment:
+      POSTGRES_USER: ${DEV_USERNAME}
+      POSTGRES_PASSWORD: ${DEV_PASSWORD}
+      POSTGRES_DB: tour-package-dev-2
+    volumes:
+      - tour-package-db-2:/var/lib/postgresql/data
+
+volumes:
+  tour-package-db-2:
+    driver: local

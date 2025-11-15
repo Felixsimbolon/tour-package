@@ -1,20 +1,25 @@
+server:
+  port: 8081
+
 spring:
   application:
-    name: tour-package-be
-
+    name: tour-package-be-2
   mvc:
     hiddenmethod:
       filter:
         enabled: true
-
-  datasource:
-    url: jdbc:postgresql://localhost:35001/tour-package-dev
-    username: tour-package-dev
-    password: CLI-825.2025X
-
   profiles:
     active: 'dev'
-
+  main:
+    allow-circular-references: true
   jpa:
     hibernate:
       ddl-auto: create-drop
+
+tour-package-be-2:
+  app:
+    jwtSecret: "tKUDHJlAOPnlEcUvgppGuFBEGiRxVrdtfzIu"
+    jwtExpirationMs: 86400000
+
+external:
+  tour-package-be-url: "http://tour-package-be-1:8080"
