@@ -35,7 +35,7 @@ public class EndUserRestController {
      * GET /api/users
      * Query param: role (optional)
      */
-    @GetMapping
+    @GetMapping("/all")
     @PreAuthorize("hasAuthority('Superadmin')")
     public ResponseEntity<BaseResponseDTO<List<UserResponseDTO>>> getAllEndUsers(
             @RequestParam(required = false) String role) {
@@ -59,6 +59,36 @@ public class EndUserRestController {
             throw new ResponseStatusException(
                 HttpStatus.INTERNAL_SERVER_ERROR,
                 "An error occurred while retrieving users: " + e.getMessage()
+            );
+        }
+    }
+    
+    /**
+     * GET USER DETAIL (All authenticated users)
+     * GET /api/users/detail
+     * Query param: search (required) - can be UUID (id), username, or email
+     */
+    @GetMapping("/detail")
+    public ResponseEntity<BaseResponseDTO<UserResponseDTO>> getUserDetail(
+            @RequestParam(required = true) String search) {
+        
+        try {
+            UserResponseDTO user = endUserRestService.getUserDetail(search);
+            
+            BaseResponseDTO<UserResponseDTO> response = new BaseResponseDTO<>();
+            response.setStatus(HttpStatus.OK.value());
+            response.setMessage("Successfully retrieved user detail");
+            response.setData(user);
+            response.setTimestamp(Date.from(LocalDateTime.now().atZone(ZoneId.systemDefault()).toInstant()));
+            
+            return new ResponseEntity<>(response, HttpStatus.OK);
+            
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
+        } catch (Exception e) {
+            throw new ResponseStatusException(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "An error occurred while retrieving user detail: " + e.getMessage()
             );
         }
     }
@@ -92,36 +122,6 @@ public class EndUserRestController {
             throw new ResponseStatusException(
                 HttpStatus.INTERNAL_SERVER_ERROR,
                 "An error occurred while retrieving customers: " + e.getMessage()
-            );
-        }
-    }
-    
-    /**
-     * GET USER DETAIL (All authenticated users)
-     * GET /api/users/{identifier}
-     * identifier can be: UUID (id), username, or email
-     */
-    @GetMapping("/detail")
-    public ResponseEntity<BaseResponseDTO<UserResponseDTO>> getUserDetail(
-            @RequestParam(required = true) String search) {
-        
-        try {
-            UserResponseDTO user = endUserRestService.getUserDetail(search);
-            
-            BaseResponseDTO<UserResponseDTO> response = new BaseResponseDTO<>();
-            response.setStatus(HttpStatus.OK.value());
-            response.setMessage("Successfully retrieved user detail");
-            response.setData(user);
-            response.setTimestamp(Date.from(LocalDateTime.now().atZone(ZoneId.systemDefault()).toInstant()));
-            
-            return new ResponseEntity<>(response, HttpStatus.OK);
-            
-        } catch (IllegalArgumentException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
-        } catch (Exception e) {
-            throw new ResponseStatusException(
-                HttpStatus.INTERNAL_SERVER_ERROR,
-                "An error occurred while retrieving user detail: " + e.getMessage()
             );
         }
     }

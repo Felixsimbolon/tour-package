@@ -135,11 +135,11 @@ public class EndUserRestServiceImpl implements EndUserRestService {
     public LoginJwtResponseDTO login(LoginJwtRequestDTO request) {
         // Validasi: user harus ada berdasarkan email
         EndUser user = endUserRepository.findByEmailNotDeleted(request.getEmail())
-            .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + request.getEmail()));
+            .orElseThrow(() -> new UsernameNotFoundException("Invalid credentials or user not found."));
 
         // Validasi: password harus benar
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            throw new IllegalArgumentException("Invalid password");
+            throw new IllegalArgumentException("Invalid credentials or user not found.");
         }
 
         // Authenticate menggunakan username (bukan email)
