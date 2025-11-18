@@ -7,8 +7,8 @@
 #         password: ${DEV_PASSWORD}
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:35002/tour-package-dev-2
-    username: tour-package-dev-2
+    url: jdbc:postgresql://localhost:35002/tour-package-dev
+    username: tour-package-dev
     password: CLI-825.2025X
 
   jpa:
@@ -19,10 +19,7 @@ spring:
 server:
   port: 8081
 
-external:
-  tour-package-be-url: http://tour-package-be-1:8080
-
-tour-package-be-2:
+tour-package-bE:
   app:
     jwtSecret: "tKUDHJlAOPnlEcUvgppGuFBEGiRxVrdtfzIu"
     jwtExpirationMs: 86400000

@@ -19,6 +19,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
  
@@ -31,6 +32,7 @@ public class JwtTokenFilter extends OncePerRequestFilter{
     private UserDetailsService userDetailService;
  
     private static final Logger logger = LoggerFactory.getLogger(JwtTokenFilter.class);
+    private static final String JWT_COOKIE_NAME = "JWT_TOKEN";
  
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException{
@@ -66,12 +68,31 @@ public class JwtTokenFilter extends OncePerRequestFilter{
         filterChain.doFilter(request, response);
     }
  
+    /**
+     * Parse JWT token from Cookie (primary) or Authorization header (fallback)
+     * Priority: Cookie > Authorization Header
+     */
     private String parseJwt(HttpServletRequest request){
+        // Try to get token from cookie first
+        if (request.getCookies() != null) {
+            for (Cookie cookie : request.getCookies()) {
+                if (JWT_COOKIE_NAME.equals(cookie.getName())) {
+                    String token = cookie.getValue();
+                    if (StringUtils.hasText(token)) {
+                        logger.debug("🍪 JWT token found in cookie");
+                        return token;
+                    }
+                }
+            }
+        }
+        
+        // Fallback: get token from Authorization header (for backward compatibility & microservices)
         String headerAuth = request.getHeader("Authorization");
- 
         if(StringUtils.hasText(headerAuth) && headerAuth.startsWith("Bearer ")){
+            logger.debug("📝 JWT token found in Authorization header");
             return headerAuth.substring(7);
         }
+        
         return null;
     }
 }
