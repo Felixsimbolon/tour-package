@@ -12,7 +12,7 @@ spring:
             hibernate:
                 dialect: org.hibernate.dialect.PostgreSQLDialect
 
-# tour-package-2306219575-be-2:
-#     app:
-#         jwtSecret: "${JWT_SECRET_KEY}"
-#         jwtExpirationMs: 86400000
+tour-package-be-2:
+    app:
+        jwtSecret: "${JWT_SECRET_KEY}"
+        jwtExpirationMs: 86400000
