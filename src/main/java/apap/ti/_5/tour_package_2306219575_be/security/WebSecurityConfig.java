@@ -87,6 +87,9 @@ public class WebSecurityConfig {
                 // Public endpoints - no authentication needed
                 .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/validate-token").permitAll()
                 
+                // Swagger/OpenAPI documentation endpoints
+                .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                
                 // All other API endpoints require authentication (authorization handled by @PreAuthorize)
                 .anyRequest().authenticated()
             )
