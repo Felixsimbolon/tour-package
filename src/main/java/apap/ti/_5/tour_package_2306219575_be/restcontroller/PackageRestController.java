@@ -11,8 +11,10 @@ import apap.ti._5.tour_package_2306219575_be.restservice.PackageRestService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import jakarta.validation.Valid;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Date;
@@ -29,8 +31,9 @@ public class PackageRestController {
     }
 
     @PostMapping("/create")
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     public ResponseEntity<BaseResponseDTO<Package>> createPackage(
-            @RequestBody CreatePackageRequestDTO requestDTO) {
+            @Valid @RequestBody CreatePackageRequestDTO requestDTO) {
         try {
             Package createdPackage = packageRestService.createPackage(requestDTO);
             
@@ -59,6 +62,7 @@ public class PackageRestController {
     }
 
     @GetMapping("")
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     public ResponseEntity<BaseResponseDTO<List<PackageResponseDTO>>> getAllPackages() {
         try {
             List<PackageResponseDTO> packages = packageRestService.getAllPackages();
@@ -88,6 +92,7 @@ public class PackageRestController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     public ResponseEntity<BaseResponseDTO<PackageDetailResponseDTO>> getPackageById(@PathVariable String id) {
         try {
             PackageDetailResponseDTO packageDetail = packageRestService.getPackageById(id);
@@ -117,6 +122,7 @@ public class PackageRestController {
     }
 
     @DeleteMapping("/{id}/delete")
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     public ResponseEntity<BaseResponseDTO<Package>> deletePackage(@PathVariable String id) {
         try {
             Package deletedPackage = packageRestService.deletePackage(id);
@@ -145,6 +151,7 @@ public class PackageRestController {
         }
     }
     @GetMapping("/{id}/edit")
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     public ResponseEntity<BaseResponseDTO<PackageDetailResponseDTO>> getPackageForEdit(@PathVariable String id) {
         try {
             PackageDetailResponseDTO packageDetail = packageRestService.getPackageById(id);
@@ -174,9 +181,10 @@ public class PackageRestController {
     }
 
     @PutMapping("/{id}/edit")
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     public ResponseEntity<BaseResponseDTO<Package>> updatePackage(
             @PathVariable String id,
-            @RequestBody UpdatePackageRequestDTO requestDTO) {
+            @Valid @RequestBody UpdatePackageRequestDTO requestDTO) {
         try {
             Package updatedPackage = packageRestService.updatePackage(id, requestDTO);
             
@@ -203,8 +211,9 @@ public class PackageRestController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
     }
-    // NEW ENDPOINT: Process Package
+    // NEW ENDPOINT: Process Package (Superadmin only)
     @PutMapping("/{id}/process")
+    @PreAuthorize("hasAuthority('Superadmin')")
     public ResponseEntity<BaseResponseDTO<ProcessPackageResponseDTO>> processPackage(@PathVariable String id) {
         try {
             ProcessPackageResponseDTO result = packageRestService.processPackage(id);

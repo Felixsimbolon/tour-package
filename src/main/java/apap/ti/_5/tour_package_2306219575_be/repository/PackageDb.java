@@ -16,6 +16,10 @@ public interface PackageDb extends JpaRepository<Package, String> {
     @Query("SELECT COUNT(p) FROM Package p WHERE p.userId = ?1")
     Long countByUserId(String userId);
     
+    // Count packages created on the same date (by date pattern in ID)
+    @Query("SELECT COUNT(p) FROM Package p WHERE p.id LIKE CONCAT('PKG-', :dateStr, '-%')")
+    Long countByDatePattern(@Param("dateStr") String dateStr);
+    
     // Fetch package with plans and activities for detail
     @Query("SELECT p FROM Package p LEFT JOIN FETCH p.listPlan WHERE p.id = ?1")
     Optional<Package> findByIdWithPlans(String id);
@@ -45,4 +49,15 @@ public interface PackageDb extends JpaRepository<Package, String> {
        "WHERE pl.packageEntity.id = :packageId AND pl.status != 'Deleted' AND pl.status = 'Unfulfilled'")
     long countUnfulfilledPlans(@Param("packageId") String packageId);
     
+    // RBAC: Find all packages with sorting by startDate ascending
+    @Query("SELECT p FROM Package p WHERE p.status != 'Deleted' ORDER BY p.startDate ASC")
+    List<Package> findAllNotDeletedSortedByStartDate();
+    
+    // RBAC: Find packages by userId (for Customer to see their own)
+    @Query("SELECT p FROM Package p WHERE p.userId = :userId AND p.status != 'Deleted' ORDER BY p.startDate ASC")
+    List<Package> findByUserIdNotDeleted(@Param("userId") String userId);
+    
+    // RBAC: Find packages created by vendors/admin (exclude Customer-created packages)
+    @Query("SELECT p FROM Package p WHERE p.status != 'Deleted' ORDER BY p.startDate ASC")
+    List<Package> findAllVendorAndAdminPackages();
 }

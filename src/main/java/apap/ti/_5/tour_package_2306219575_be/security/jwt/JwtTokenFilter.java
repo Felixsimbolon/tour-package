@@ -38,6 +38,7 @@ public class JwtTokenFilter extends OncePerRequestFilter{
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException{
         try{
             String jwt = parseJwt(request);
+            
             if(jwt != null && jwtUtils.validateJwtToken(jwt)){
                 // Extract user info from JWT token directly (no database query needed)
                 String id = jwtUtils.getIdFromJwtToken(jwt);
@@ -59,12 +60,17 @@ public class JwtTokenFilter extends OncePerRequestFilter{
                 authenticationToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
  
                 SecurityContextHolder.getContext().setAuthentication(authenticationToken);
+                logger.debug("✅ User authenticated: {} with role: {}", username, role);
+            } else {
+                logger.debug("⚠️ No valid JWT token found in request to: {}", request.getRequestURI());
             }
         }catch(Exception e){
-            logger.error("Cannot set user authentication: {}", e);
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            return;
+            logger.error("❌ Cannot set user authentication: {}", e.getMessage());
+            // Clear security context to ensure no partial authentication
+            SecurityContextHolder.clearContext();
         }
+        
+        // Always continue the filter chain - Spring Security will handle authorization
         filterChain.doFilter(request, response);
     }
  

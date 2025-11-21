@@ -39,9 +39,6 @@ import java.util.Arrays;
 @EnableWebSecurity
 @EnableMethodSecurity(prePostEnabled = true)
 public class WebSecurityConfig {
-
-    @Value("${CORS_ALLOWED_ORIGINS}")
-    private String allowedOrigins;
  
     @Autowired @Lazy
     private UserDetailsService userDetailsService;
@@ -54,16 +51,13 @@ public class WebSecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
         
-        // Parse CORS_ALLOWED_ORIGINS from environment variable
-        String[] origins = allowedOrigins.split(",");
-        
-        // If allowedOrigins contains "*", allow all origins
-        if (allowedOrigins.trim().equals("*")) {
-            configuration.addAllowedOriginPattern("*");  // Allow all origins
-        } else {
-            // Otherwise, use specific origins
-            configuration.setAllowedOriginPatterns(Arrays.asList(origins));
-        }
+        // Allow localhost and common development ports
+        configuration.setAllowedOriginPatterns(Arrays.asList(
+            "http://localhost:*", 
+            "http://127.0.0.1:*",
+            "http://localhost",
+            "http://127.0.0.1"
+        ));
         
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
         configuration.setAllowedHeaders(Arrays.asList("*"));

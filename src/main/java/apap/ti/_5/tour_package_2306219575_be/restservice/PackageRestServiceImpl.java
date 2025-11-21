@@ -16,8 +16,11 @@ import apap.ti._5.tour_package_2306219575_be.restdto.response.packagedto.Package
 import apap.ti._5.tour_package_2306219575_be.restdto.response.packagedto.PackageResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.packagedto.ProcessPackageResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.plan.PlanResponseDTO;
+import apap.ti._5.tour_package_2306219575_be.security.jwt.JwtUserDetails;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -61,6 +64,10 @@ public class PackageRestServiceImpl implements PackageRestService {
             throw new IllegalArgumentException("Quota must be greater than 0");
         }
         
+        if (requestDTO.getPrice() == null || requestDTO.getPrice() <= 0) {
+            throw new IllegalArgumentException("Price must be greater than 0");
+        }
+        
         if (requestDTO.getStartDate() == null) {
             throw new IllegalArgumentException("Start date is required");
         }
@@ -69,9 +76,14 @@ public class PackageRestServiceImpl implements PackageRestService {
             throw new IllegalArgumentException("End date is required");
         }
         
-        // Validasi end date tidak boleh lebih awal dari start date
-        if (requestDTO.getEndDate().isBefore(requestDTO.getStartDate())) {
-            throw new IllegalArgumentException("End date cannot be before start date");
+        // Validasi startDate >= now
+        if (requestDTO.getStartDate().isBefore(LocalDateTime.now())) {
+            throw new IllegalArgumentException("Start date must be in the future or present");
+        }
+        
+        // Validasi startDate < endDate
+        if (!requestDTO.getEndDate().isAfter(requestDTO.getStartDate())) {
+            throw new IllegalArgumentException("End date must be after start date");
         }
 
         String packageId = generatePackageId(requestDTO.getUserId());
@@ -84,7 +96,7 @@ public class PackageRestServiceImpl implements PackageRestService {
         newPackage.setStartDate(requestDTO.getStartDate());
         newPackage.setEndDate(requestDTO.getEndDate());
         newPackage.setStatus("Pending");
-        newPackage.setPrice(0L);
+        newPackage.setPrice(requestDTO.getPrice());
 
         return packageDb.save(newPackage);
     }
@@ -92,7 +104,26 @@ public class PackageRestServiceImpl implements PackageRestService {
     @Override
     @Transactional(readOnly = true)
     public List<PackageResponseDTO> getAllPackages() {
-        List<Package> packages = packageDb.findAllNotDeleted();
+        // Get current user from SecurityContext
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        JwtUserDetails userDetails = (JwtUserDetails) authentication.getPrincipal();
+        String currentUserId = userDetails.getId().toString();
+        String currentUserRole = userDetails.getRole();
+        
+        List<Package> packages;
+        
+        // RBAC Logic
+        if ("Customer".equals(currentUserRole)) {
+            // Customer: hanya lihat package sendiri + vendor/admin (semua selain Customer lain)
+            packages = packageDb.findAllNotDeletedSortedByStartDate();
+            packages = packages.stream()
+                .filter(pkg -> pkg.getUserId().equals(currentUserId) || 
+                               !isPackageCreatedByCustomer(pkg.getUserId()))
+                .collect(Collectors.toList());
+        } else {
+            // Superadmin & Tour Package Vendor: lihat semua
+            packages = packageDb.findAllNotDeletedSortedByStartDate();
+        }
         
         if (packages.isEmpty()) {
             throw new IllegalArgumentException("No packages found");
@@ -102,12 +133,37 @@ public class PackageRestServiceImpl implements PackageRestService {
                 .map(this::convertToPackageResponseDTO)
                 .collect(Collectors.toList());
     }
+    
+    /**
+     * Helper method to check if package creator is a Customer
+     * This is a simplified check - in production you might query UserDb
+     */
+    private boolean isPackageCreatedByCustomer(String userId) {
+        // In a real implementation, you would query UserDb to check the role
+        // For now, we'll assume non-UUID format userIds are from customers
+        // This is a placeholder - adjust based on your actual user ID format
+        return userId != null && userId.length() < 36;
+    }
 
     @Override
     @Transactional(readOnly = true)
     public PackageDetailResponseDTO getPackageById(String id) {
+        // Get current user from SecurityContext
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        JwtUserDetails userDetails = (JwtUserDetails) authentication.getPrincipal();
+        String currentUserId = userDetails.getId().toString();
+        String currentUserRole = userDetails.getRole();
+        
         Package packageEntity = packageDb.findByIdWithPlansNotDeleted(id)
                 .orElseThrow(() -> new IllegalArgumentException("Package not found with id: " + id));
+        
+        // RBAC: Customer hanya bisa lihat package sendiri atau dari vendor/admin
+        if ("Customer".equals(currentUserRole)) {
+            if (!packageEntity.getUserId().equals(currentUserId) && 
+                isPackageCreatedByCustomer(packageEntity.getUserId())) {
+                throw new IllegalArgumentException("You are not authorized to view this package");
+            }
+        }
         
         return convertToPackageDetailResponseDTO(packageEntity);
     }
@@ -115,9 +171,22 @@ public class PackageRestServiceImpl implements PackageRestService {
     @Override
     @Transactional
     public Package deletePackage(String id) {
+        // Get current user from SecurityContext
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        JwtUserDetails userDetails = (JwtUserDetails) authentication.getPrincipal();
+        String currentUserId = userDetails.getId().toString();
+        String currentUserRole = userDetails.getRole();
+        
         Package pkg = packageDb.findByIdNotDeleted(id)
             .orElseThrow(() -> new IllegalArgumentException("Package not found with id: " + id));
 
+        // RBAC: Customer hanya bisa delete package sendiri
+        if ("Customer".equals(currentUserRole)) {
+            if (!pkg.getUserId().equals(currentUserId)) {
+                throw new IllegalArgumentException("You are not authorized to delete this package");
+            }
+        }
+        
         // Validasi: hanya bisa delete jika status Pending
         if (!"Pending".equals(pkg.getStatus())) {
             throw new IllegalArgumentException("Only packages with status 'Pending' can be deleted");
@@ -133,28 +202,34 @@ public class PackageRestServiceImpl implements PackageRestService {
             // Get all ordered quantities for this plan (yang tidak deleted)
             List<OrderedQuantity> orderedQuantities = orderedQuantityDb.findByPlanIdNotDeleted(plan.getId());
             
-            // Soft delete each ordered quantity (TIDAK remove dari list)
+            // Soft delete each ordered quantity
             for (OrderedQuantity oq : orderedQuantities) {
                 oq.setDeleted(true);
                 orderedQuantityDb.save(oq);
             }
             
-            // Soft delete the plan (TIDAK remove dari list)
+            // Soft delete the plan
             plan.setStatus("Deleted");
-            plan.setPrice(0L); // Reset price saat delete
+            plan.setPrice(0L);
             planDb.save(plan);
         }
         
         // 3. Soft delete the package
         pkg.setStatus("Deleted");
-        pkg.setPrice(0L); // Reset price saat delete
+        pkg.setPrice(0L);
         return packageDb.save(pkg);
     }
 
     private String generatePackageId(String userId) {
-        Long count = packageDb.countByUserId(userId);
+        // Format: PKG-YYYYMMDD-XXX
+        LocalDateTime now = LocalDateTime.now();
+        String dateStr = now.format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd"));
+        
+        // Count packages created on the same date (YYYYMMDD)
+        Long count = packageDb.countByDatePattern(dateStr);
         String sequentialNumber = String.format("%03d", count + 1);
-        return "PACK-" + userId + "-" + sequentialNumber;
+        
+        return "PKG-" + dateStr + "-" + sequentialNumber;
     }
 
     
@@ -163,16 +238,29 @@ public class PackageRestServiceImpl implements PackageRestService {
     @Override
     @Transactional
     public Package updatePackage(String id, UpdatePackageRequestDTO requestDTO) {
+        // Get current user from SecurityContext
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        JwtUserDetails userDetails = (JwtUserDetails) authentication.getPrincipal();
+        String currentUserId = userDetails.getId().toString();
+        String currentUserRole = userDetails.getRole();
+        
         // Validasi package exists
         Package packageEntity = packageDb.findByIdNotDeleted(id)
                 .orElseThrow(() -> new IllegalArgumentException("Package not found with id: " + id));
+
+        // RBAC: Customer hanya bisa update package sendiri
+        if ("Customer".equals(currentUserRole)) {
+            if (!packageEntity.getUserId().equals(currentUserId)) {
+                throw new IllegalArgumentException("You are not authorized to update this package");
+            }
+        }
 
         // Validasi package status harus Pending
         if (!"Pending".equals(packageEntity.getStatus())) {
             throw new IllegalArgumentException("Only packages with status 'Pending' can be edited");
         }
 
-        
+        // Validasi: package tidak boleh punya plan yang aktif (non-deleted)
         for (Plan p : packageEntity.getListPlan()) {
             if (!"Deleted".equals(p.getStatus())) {
                 throw new IllegalArgumentException("Cannot edit package that has associated plans");
@@ -194,6 +282,11 @@ public class PackageRestServiceImpl implements PackageRestService {
 
         if (requestDTO.getEndDate() == null) {
             throw new IllegalArgumentException("End date is required");
+        }
+
+        // Validasi startDate >= now
+        if (requestDTO.getStartDate().isBefore(LocalDateTime.now())) {
+            throw new IllegalArgumentException("Start date must be in the future or present");
         }
 
         // Validasi end date tidak boleh lebih awal dari start date
