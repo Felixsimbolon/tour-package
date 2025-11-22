@@ -6,6 +6,9 @@ import apap.ti._5.tour_package_2306219575_be.model.OrderedQuantity;
 import apap.ti._5.tour_package_2306219575_be.repository.OrderedQuantityDb;
 import apap.ti._5.tour_package_2306219575_be.repository.PackageDb;
 import apap.ti._5.tour_package_2306219575_be.repository.PlanDb;
+ import apap.ti._5.tour_package_2306219575_be.security.jwt.JwtUserDetails;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.plan.CreatePlanRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.plan.UpdatePlanRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.plan.CreatePlanResponseDTO;
@@ -106,7 +109,7 @@ public class PlanRestServiceImpl implements PlanRestService {
                 .endDate(requestDTO.getEndDate())
                 .startLocation(requestDTO.getStartLocation())
                 .endLocation(requestDTO.getEndLocation())
-                .status("Unfulfilled")
+                .status("Pending")
                 .price(0L)
                 .build();
 
@@ -130,9 +133,22 @@ public class PlanRestServiceImpl implements PlanRestService {
     @Override
     @Transactional(readOnly = true)
     public List<PlanListResponseDTO> getPlansByPackageId(String packageId) {
+        // Get current user from SecurityContext
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        JwtUserDetails userDetails = (JwtUserDetails) authentication.getPrincipal();
+        String currentUserId = userDetails.getId().toString();
+        String currentUserRole = userDetails.getRole();
+        
         // Validasi package exists dan tidak deleted
         Package packageEntity = packageDb.findByIdNotDeleted(packageId)
                 .orElseThrow(() -> new IllegalArgumentException("Package not found with id: " + packageId));
+        
+        // RBAC: Customer hanya bisa lihat plans dari package sendiri
+        if ("Customer".equals(currentUserRole)) {
+            if (!packageEntity.getUserId().equals(currentUserId)) {
+                throw new IllegalArgumentException("You are not authorized to view plans from this package");
+            }
+        }
 
         // Get all plans for this package yang tidak deleted
         List<Plan> plans = planDb.findByPackageIdNotDeleted(packageId);
@@ -146,8 +162,24 @@ public class PlanRestServiceImpl implements PlanRestService {
     @Override
     @Transactional(readOnly = true)
     public PlanDetailResponseDTO getPlanById(UUID planId) {
+        // Get current user from SecurityContext
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        JwtUserDetails userDetails = (JwtUserDetails) authentication.getPrincipal();
+        String currentUserId = userDetails.getId().toString();
+        String currentUserRole = userDetails.getRole();
+        
         Plan plan = planDb.findByIdNotDeleted(planId)
                 .orElseThrow(() -> new IllegalArgumentException("Plan not found with id: " + planId));
+        
+        // Get package to check ownership
+        Package packageEntity = plan.getPackageEntity();
+        
+        // RBAC: Customer hanya bisa lihat detail plan dari package sendiri
+        if ("Customer".equals(currentUserRole)) {
+            if (!packageEntity.getUserId().equals(currentUserId)) {
+                throw new IllegalArgumentException("You are not authorized to view this plan");
+            }
+        }
 
         return convertToPlanDetailResponseDTO(plan);
     }
@@ -175,6 +207,11 @@ public class PlanRestServiceImpl implements PlanRestService {
         // Validasi package status harus Pending
         if (!"Pending".equals(packageEntity.getStatus())) {
             throw new IllegalArgumentException("Only plans in packages with status 'Pending' can be updated");
+        }
+        
+        // Validasi plan status harus Pending
+        if (!"Pending".equals(plan.getStatus())) {
+            throw new IllegalArgumentException("Only plans with status 'Pending' can be updated");
         }
 
         for (OrderedQuantity oq : plan.getOrderedQuantities()) {
@@ -252,6 +289,11 @@ public class PlanRestServiceImpl implements PlanRestService {
         // Validasi package status harus Pending
         if (!"Pending".equals(packageEntity.getStatus())) {
             throw new IllegalArgumentException("Only plans in packages with status 'Pending' can be deleted");
+        }
+        
+        // Validasi plan status harus Pending
+        if (!"Pending".equals(plan.getStatus())) {
+            throw new IllegalArgumentException("Only plans with status 'Pending' can be deleted");
         }
 
         // 1. Get all ordered quantities for this plan (yang tidak deleted)

@@ -4,6 +4,9 @@ import apap.ti._5.tour_package_2306219575_be.model.Activity;
 import apap.ti._5.tour_package_2306219575_be.model.OrderedQuantity;
 import apap.ti._5.tour_package_2306219575_be.model.Package;
 import apap.ti._5.tour_package_2306219575_be.model.Plan;
+import apap.ti._5.tour_package_2306219575_be.security.jwt.JwtUserDetails;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import apap.ti._5.tour_package_2306219575_be.repository.ActivityDb;
 import apap.ti._5.tour_package_2306219575_be.repository.OrderedQuantityDb;
 import apap.ti._5.tour_package_2306219575_be.repository.PackageDb;
@@ -42,34 +45,51 @@ public class OrderedQuantityRestServiceImpl implements OrderedQuantityRestServic
     @Override
     @Transactional
     public OrderedQuantityResponseDTO addOrderedQuantityToPlan(CreateOrderedQuantityRequestDTO requestDTO) {
+        // Get current user from SecurityContext
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        JwtUserDetails userDetails = (JwtUserDetails) authentication.getPrincipal();
+        String currentUserId = userDetails.getId().toString();
+        String currentUserRole = userDetails.getRole();
+        
         // 0. Validasi request DTO
         if (requestDTO.getPlanId() == null) {
-            throw new IllegalArgumentException("Plan ID cannot be null");
+            throw new IllegalArgumentException("Plan ID is required");
         }
         if (requestDTO.getActivityId() == null) {
-            throw new IllegalArgumentException("Activity ID cannot be null");
+            throw new IllegalArgumentException("Activity ID is required");
         }
-        if (requestDTO.getOrderedQuota() == null || requestDTO.getOrderedQuota() <= 0) {
-            throw new IllegalArgumentException("Ordered quota must be greater than 0");
+        if (requestDTO.getOrderedQuota() == null || requestDTO.getOrderedQuota() < 0) {
+            throw new IllegalArgumentException("Ordered quota must be greater than or equal to 0");
         }
 
         // 1. Validasi Plan exists dan tidak deleted
         Plan plan = planDb.findByIdNotDeleted(requestDTO.getPlanId())
                 .orElseThrow(() -> new IllegalArgumentException("Plan not found with id: " + requestDTO.getPlanId()));
-
-        // 2. Validasi Package status harus Pending
+        
+        // RBAC: Customer hanya bisa create OrderedActivities untuk package sendiri
         Package packageEntity = plan.getPackageEntity();
         if (packageEntity == null) {
             throw new IllegalArgumentException("Package not found for this plan");
         }
+        
+        if ("Customer".equals(currentUserRole)) {
+            if (!packageEntity.getUserId().equals(currentUserId)) {
+                throw new IllegalArgumentException("You are not authorized to add activities to this package");
+            }
+        }
 
+        // 2. Validasi Package status harus Pending
         if (!"Pending".equals(packageEntity.getStatus())) {
             throw new IllegalArgumentException("Can only add activities to plans in packages with status 'Pending'");
         }
 
-        // 3. Validasi Activity exists
+        // 3. Validasi Activity exists dan aktif (isDeleted = FALSE)
         Activity activity = activityDb.findById(requestDTO.getActivityId())
                 .orElseThrow(() -> new IllegalArgumentException("Activity not found with id: " + requestDTO.getActivityId()));
+        
+        if (activity.getIsDeleted() != null && activity.getIsDeleted()) {
+            throw new IllegalArgumentException("Cannot add deleted activity to plan");
+        }
 
         // 4. Validasi ActivityType harus sama
         if (!plan.getActivityType().equals(activity.getActivityType())) {
@@ -173,6 +193,12 @@ public class OrderedQuantityRestServiceImpl implements OrderedQuantityRestServic
     @Override
     @Transactional
     public OrderedQuantityResponseDTO updateOrderedQuantity(UUID orderedQuantityId, UpdateOrderedQuantityRequestDTO requestDTO) {
+        // Get current user from SecurityContext
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        JwtUserDetails userDetails = (JwtUserDetails) authentication.getPrincipal();
+        String currentUserId = userDetails.getId().toString();
+        String currentUserRole = userDetails.getRole();
+        
         // 1. Validasi OrderedQuantity exists dan tidak deleted
         OrderedQuantity orderedQuantity = orderedQuantityDb.findByIdNotDeleted(orderedQuantityId)
                 .orElseThrow(() -> new IllegalArgumentException("Ordered quantity not found with id: " + orderedQuantityId));
@@ -180,6 +206,13 @@ public class OrderedQuantityRestServiceImpl implements OrderedQuantityRestServic
         Plan plan = orderedQuantity.getPlan();
         Activity activity = orderedQuantity.getActivity();
         Package packageEntity = plan.getPackageEntity();
+        
+        // RBAC: Customer hanya bisa update OrderedActivities dari package sendiri
+        if ("Customer".equals(currentUserRole)) {
+            if (!packageEntity.getUserId().equals(currentUserId)) {
+                throw new IllegalArgumentException("You are not authorized to update activities from this package");
+            }
+        }
 
         // 2. Validasi Package status
         if (!"Pending".equals(packageEntity.getStatus())) {
@@ -189,9 +222,9 @@ public class OrderedQuantityRestServiceImpl implements OrderedQuantityRestServic
         // 2a. NEW: Validasi Plan status - bisa edit meskipun Fulfilled
         // Tidak ada validasi plan status, tetap bisa edit
 
-        // 3. Validasi Ordered Quota tidak boleh null atau <= 0
-        if (requestDTO.getOrderedQuota() == null || requestDTO.getOrderedQuota() <= 0) {
-            throw new IllegalArgumentException("Ordered quota must be greater than 0");
+        // 3. Validasi Ordered Quota tidak boleh null atau < 0
+        if (requestDTO.getOrderedQuota() == null || requestDTO.getOrderedQuota() < 0) {
+            throw new IllegalArgumentException("Ordered quota must be greater than or equal to 0");
         }
 
         // 4. Validasi Ordered Quota tidak melebihi quota (Activity Capacity)
@@ -250,12 +283,30 @@ public class OrderedQuantityRestServiceImpl implements OrderedQuantityRestServic
     @Override
     @Transactional
     public void deleteOrderedQuantity(UUID orderedQuantityId) {
+        // Get current user from SecurityContext
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        JwtUserDetails userDetails = (JwtUserDetails) authentication.getPrincipal();
+        String currentUserId = userDetails.getId().toString();
+        String currentUserRole = userDetails.getRole();
+        
         // 1. Validasi OrderedQuantity exists dan tidak deleted
         OrderedQuantity orderedQuantity = orderedQuantityDb.findByIdNotDeleted(orderedQuantityId)
                 .orElseThrow(() -> new IllegalArgumentException("Ordered quantity not found with id: " + orderedQuantityId));
 
         Plan plan = orderedQuantity.getPlan();
         Package packageEntity = plan.getPackageEntity();
+        
+        // RBAC: Customer hanya bisa delete OrderedActivities dari package sendiri
+        if ("Customer".equals(currentUserRole)) {
+            if (!packageEntity.getUserId().equals(currentUserId)) {
+                throw new IllegalArgumentException("You are not authorized to delete activities from this package");
+            }
+        }
+        
+        // Validasi: OrderedActivities hanya dapat dihapus jika Plan masih dalam status Pending
+        if (!"Pending".equals(packageEntity.getStatus())) {
+            throw new IllegalArgumentException("OrderedActivities can only be deleted if Plan status is Pending");
+        }
 
         // 2. Validasi Package status
         if (!"Pending".equals(packageEntity.getStatus())) {
@@ -293,7 +344,7 @@ public class OrderedQuantityRestServiceImpl implements OrderedQuantityRestServic
         if (planTotalOrderedQuota != null && planTotalOrderedQuota.equals(packageEntity.getQuota())) {
             plan.setStatus("Fulfilled");
         } else {
-            plan.setStatus("Unfulfilled");
+            plan.setStatus("Pending");
         }
     }
 

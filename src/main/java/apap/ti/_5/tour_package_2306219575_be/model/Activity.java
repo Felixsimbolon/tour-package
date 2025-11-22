@@ -8,6 +8,7 @@ import lombok.Builder;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Data
 @Builder
@@ -47,6 +48,13 @@ public class Activity {
     
     @Column(nullable = false)
     private String endLocation;
+    
+    @Column(name = "created_by", nullable = false)
+    private UUID createdBy;
+    
+    @Column(nullable = false)
+    @Builder.Default
+    private Boolean isDeleted = false;
     
     @OneToMany(mappedBy = "activity", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<OrderedQuantity> orderedQuantities;

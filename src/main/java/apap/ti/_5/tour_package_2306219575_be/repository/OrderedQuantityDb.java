@@ -24,8 +24,17 @@ public interface OrderedQuantityDb extends JpaRepository<OrderedQuantity, UUID> 
     
     @Query("SELECT oq FROM OrderedQuantity oq WHERE oq.plan.id = :planId AND oq.deleted = false")
     List<OrderedQuantity> findByPlanIdNotDeleted(@Param("planId") UUID planId);
+    
     // NEW: Sum ordered quota untuk plan tertentu (hanya yang tidak deleted)
     @Query("SELECT COALESCE(SUM(oq.orderedQuota), 0) FROM OrderedQuantity oq " +
            "WHERE oq.plan.id = :planId AND oq.deleted = false")
     Integer sumOrderedQuotaByPlanIdNotDeleted(@Param("planId") UUID planId);
+    
+    // NEW: Find fulfilled OrderedQuantity by Activity ID
+    @Query("SELECT oq FROM OrderedQuantity oq WHERE oq.activity.id = :activityId AND oq.plan.status = 'Fulfilled' AND oq.deleted = false")
+    List<OrderedQuantity> findFulfilledByActivityId(@Param("activityId") String activityId);
+    
+    // NEW: Find all OrderedQuantity by Activity ID (for cascade delete)
+    @Query("SELECT oq FROM OrderedQuantity oq WHERE oq.activity.id = :activityId AND oq.deleted = false")
+    List<OrderedQuantity> findByActivityIdNotDeleted(@Param("activityId") String activityId);
 }

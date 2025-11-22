@@ -11,9 +11,22 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface ActivityDb extends JpaRepository<Activity, String> {
+    
+    // Count activities created on the same date (by date pattern in ID)
+    @Query("SELECT COUNT(a) FROM Activity a WHERE a.id LIKE CONCAT('ACT-', :dateStr, '-%')")
+    Long countByDatePattern(@Param("dateStr") String dateStr);
+    
+    // Find all active activities (isDeleted = FALSE) sorted by startDate ascending
+    @Query("SELECT a FROM Activity a WHERE a.isDeleted = FALSE ORDER BY a.startDate ASC")
+    List<Activity> findAllActiveActivitiesSorted();
+    
+    // Find activity by ID and active only (isDeleted = FALSE)
+    @Query("SELECT a FROM Activity a WHERE a.id = :id AND a.isDeleted = FALSE")
+    Optional<Activity> findByIdAndActive(@Param("id") String id);
     
     @Query("SELECT a FROM Activity a WHERE " +
            "a.activityType = :activityType AND " +

@@ -10,6 +10,7 @@ import apap.ti._5.tour_package_2306219575_be.restservice.PlanRestService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -28,6 +29,7 @@ public class PlanRestController {
         this.planRestService = planRestService;
     }
 
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @PostMapping("/package/{packageId}/plans/create")
     public ResponseEntity<BaseResponseDTO<CreatePlanResponseDTO>> createPlan(
             @PathVariable String packageId,
@@ -59,6 +61,7 @@ public class PlanRestController {
         }
     }
 
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @GetMapping("/package/{packageId}/plans")
     public ResponseEntity<BaseResponseDTO<List<PlanListResponseDTO>>> getPlansByPackageId(
             @PathVariable String packageId) {
@@ -89,6 +92,7 @@ public class PlanRestController {
         }
     }
 
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @GetMapping("/plans/{id}")
     public ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> getPlanById(@PathVariable UUID id) {
         try {
@@ -118,6 +122,7 @@ public class PlanRestController {
         }
     }
 
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'Tour Package Vendor')")
     @GetMapping("/plans/{id}/edit")
     public ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> getPlanForEdit(@PathVariable UUID id) {
         try {
@@ -147,6 +152,7 @@ public class PlanRestController {
         }
     }
 
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'Tour Package Vendor')")
     @PutMapping("/plans/{id}/edit")
     public ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> updatePlan(
             @PathVariable UUID id,
@@ -178,6 +184,7 @@ public class PlanRestController {
         }
     }
 
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'Tour Package Vendor')")
     @DeleteMapping("/plans/{id}/delete")
     public ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> deletePlan(@PathVariable UUID id) {
         try {
@@ -208,6 +215,7 @@ public class PlanRestController {
     }
     // ...existing code...
 
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @GetMapping("/package/{packageId}/plans/create")
     public ResponseEntity<BaseResponseDTO<CreatePlanResponseDTO>> getCreatePlanForm(
             @PathVariable String packageId) {

@@ -64,9 +64,6 @@ public class PackageRestServiceImpl implements PackageRestService {
             throw new IllegalArgumentException("Quota must be greater than 0");
         }
         
-        if (requestDTO.getPrice() == null || requestDTO.getPrice() <= 0) {
-            throw new IllegalArgumentException("Price must be greater than 0");
-        }
         
         if (requestDTO.getStartDate() == null) {
             throw new IllegalArgumentException("Start date is required");
@@ -96,7 +93,7 @@ public class PackageRestServiceImpl implements PackageRestService {
         newPackage.setStartDate(requestDTO.getStartDate());
         newPackage.setEndDate(requestDTO.getEndDate());
         newPackage.setStatus("Pending");
-        newPackage.setPrice(requestDTO.getPrice());
+        newPackage.setPrice(0L);
 
         return packageDb.save(newPackage);
     }

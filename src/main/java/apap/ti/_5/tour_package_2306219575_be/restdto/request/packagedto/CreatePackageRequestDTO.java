@@ -30,7 +30,5 @@ public class CreatePackageRequestDTO {
     @NotNull(message = "End date is required")
     private LocalDateTime endDate;
     
-    @NotNull(message = "Price is required")
-    @Min(value = 1, message = "Price must be greater than 0")
-    private Long price;
+
 }

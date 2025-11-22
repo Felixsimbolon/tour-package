@@ -211,9 +211,9 @@ public class PackageRestController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
     }
-    // NEW ENDPOINT: Process Package (Superadmin only)
+    // NEW ENDPOINT: Process Package (Customer only)
     @PutMapping("/{id}/process")
-    @PreAuthorize("hasAuthority('Superadmin')")
+    @PreAuthorize("hasAuthority('Customer')")
     public ResponseEntity<BaseResponseDTO<ProcessPackageResponseDTO>> processPackage(@PathVariable String id) {
         try {
             ProcessPackageResponseDTO result = packageRestService.processPackage(id);

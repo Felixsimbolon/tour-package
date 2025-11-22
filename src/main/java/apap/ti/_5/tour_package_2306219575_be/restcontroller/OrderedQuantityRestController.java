@@ -9,6 +9,7 @@ import apap.ti._5.tour_package_2306219575_be.restservice.OrderedQuantityRestServ
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -27,6 +28,7 @@ public class OrderedQuantityRestController {
         this.orderedQuantityRestService = orderedQuantityRestService;
     }
 
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @GetMapping("/plan/{planId}")
     public ResponseEntity<BaseResponseDTO<List<OrderedQuantityResponseDTO>>> getOrderedActivitiesByPlan(@PathVariable UUID planId) {
         try {
@@ -50,6 +52,7 @@ public class OrderedQuantityRestController {
         }
     }
 
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @PostMapping("/create")
     public ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> addOrderedQuantityToPlan(
             @RequestBody CreateOrderedQuantityRequestDTO requestDTO) {
@@ -82,6 +85,7 @@ public class OrderedQuantityRestController {
         }
     }
 
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @PutMapping("/{id}/edit")
     public ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> updateOrderedQuantity(
             @PathVariable UUID id,
@@ -115,6 +119,7 @@ public class OrderedQuantityRestController {
         }
     }
 
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @DeleteMapping("/{id}/delete")
     public ResponseEntity<BaseResponseDTO<Void>> deleteOrderedQuantity(@PathVariable UUID id) {
         try {
@@ -145,6 +150,7 @@ public class OrderedQuantityRestController {
             return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
+    @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @GetMapping("/{orderedQuantityId}")
     public ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> getOrderedQuantityById(
             @PathVariable UUID orderedQuantityId) {
