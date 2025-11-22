@@ -67,6 +67,7 @@ public class ActivityRestServiceImpl implements ActivityRestService {
                         .endDate(activity.getEndDate())
                         .startLocation(activity.getStartLocation())
                         .endLocation(activity.getEndLocation())
+                        .createdBy(activity.getCreatedBy() != null ? activity.getCreatedBy().toString() : null)
                         .build())
                 .collect(Collectors.toList());
     }
@@ -128,6 +129,7 @@ public class ActivityRestServiceImpl implements ActivityRestService {
                         .endDate(activity.getEndDate())
                         .startLocation(activity.getStartLocation())
                         .endLocation(activity.getEndLocation())
+                        .createdBy(activity.getCreatedBy() != null ? activity.getCreatedBy().toString() : null)
                         .build())
                 .collect(Collectors.toList());
     }
@@ -245,6 +247,7 @@ public class ActivityRestServiceImpl implements ActivityRestService {
                 .endDate(savedActivity.getEndDate())
                 .startLocation(savedActivity.getStartLocation())
                 .endLocation(savedActivity.getEndLocation())
+                .createdBy(savedActivity.getCreatedBy() != null ? savedActivity.getCreatedBy().toString() : null)
                 .build();
     }
     
@@ -265,6 +268,7 @@ public class ActivityRestServiceImpl implements ActivityRestService {
                 .endDate(activity.getEndDate())
                 .startLocation(activity.getStartLocation())
                 .endLocation(activity.getEndLocation())
+                .createdBy(activity.getCreatedBy() != null ? activity.getCreatedBy().toString() : null)
                 .build();
     }
     
@@ -389,6 +393,7 @@ public class ActivityRestServiceImpl implements ActivityRestService {
                 .endDate(updatedActivity.getEndDate())
                 .startLocation(updatedActivity.getStartLocation())
                 .endLocation(updatedActivity.getEndLocation())
+                .createdBy(updatedActivity.getCreatedBy() != null ? updatedActivity.getCreatedBy().toString() : null)
                 .build();
     }
     
@@ -415,10 +420,15 @@ public class ActivityRestServiceImpl implements ActivityRestService {
             throw new IllegalArgumentException("Only activity creator can delete this activity");
         }
         
-        // Get all related OrderedQuantities
+        // Get all related OrderedQuantities (non-deleted)
         List<OrderedQuantity> relatedOQs = orderedQuantityDb.findByActivityIdNotDeleted(activityId);
         
-        // Check if any OrderedQuantity belongs to a Processed package
+        // NEW VALIDATION: Cannot delete if there are any non-deleted OrderedQuantities
+        if (!relatedOQs.isEmpty()) {
+            throw new IllegalArgumentException("Cannot delete activity that has ordered activities");
+        }
+        
+        // Check if any OrderedQuantity belongs to a Processed package (keeping existing validation)
         for (OrderedQuantity oq : relatedOQs) {
             Plan plan = oq.getPlan();
             if (plan != null && plan.getPackageEntity() != null) {

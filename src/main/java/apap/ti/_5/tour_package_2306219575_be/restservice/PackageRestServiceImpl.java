@@ -8,6 +8,7 @@ import apap.ti._5.tour_package_2306219575_be.repository.ActivityDb;
 import apap.ti._5.tour_package_2306219575_be.repository.OrderedQuantityDb;
 import apap.ti._5.tour_package_2306219575_be.repository.PackageDb;
 import apap.ti._5.tour_package_2306219575_be.repository.PlanDb;
+import apap.ti._5.tour_package_2306219575_be.restdto.request.packagedto.ConfirmPaymentRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.packagedto.CreatePackageRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.packagedto.UpdatePackageRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.*;
@@ -51,13 +52,14 @@ public class PackageRestServiceImpl implements PackageRestService {
     @Override
     @Transactional
     public Package createPackage(CreatePackageRequestDTO requestDTO) {
+        // Get current user from SecurityContext
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        JwtUserDetails userDetails = (JwtUserDetails) authentication.getPrincipal();
+        String userId = userDetails.getId().toString();
+        
         // Validasi input tidak boleh null
         if (requestDTO.getPackageName() == null || requestDTO.getPackageName().trim().isEmpty()) {
             throw new IllegalArgumentException("Package name is required");
-        }
-        
-        if (requestDTO.getUserId() == null || requestDTO.getUserId().trim().isEmpty()) {
-            throw new IllegalArgumentException("User ID is required");
         }
         
         if (requestDTO.getQuota() == null || requestDTO.getQuota() <= 0) {
@@ -83,12 +85,12 @@ public class PackageRestServiceImpl implements PackageRestService {
             throw new IllegalArgumentException("End date must be after start date");
         }
 
-        String packageId = generatePackageId(requestDTO.getUserId());
+        String packageId = generatePackageId(userId);
 
         Package newPackage = new Package();
         newPackage.setId(packageId);
         newPackage.setPackageName(requestDTO.getPackageName());
-        newPackage.setUserId(requestDTO.getUserId());
+        newPackage.setUserId(userId);
         newPackage.setQuota(requestDTO.getQuota());
         newPackage.setStartDate(requestDTO.getStartDate());
         newPackage.setEndDate(requestDTO.getEndDate());
@@ -388,6 +390,51 @@ public class PackageRestServiceImpl implements PackageRestService {
             throw e;
         } catch (Exception e) {
             throw new RuntimeException("An error occurred while processing package: " + e.getMessage(), e);
+        }
+    }
+    //API UNTUK BILLING
+    @Override
+    @Transactional
+    public Package confirmPayment(ConfirmPaymentRequestDTO requestDTO) {
+        try {
+            // 1. Validate package exists
+            Package packageEntity = packageDb.findById(requestDTO.getPackageId())
+                    .orElseThrow(() -> new IllegalArgumentException("Package not found with id: " + requestDTO.getPackageId()));
+
+            // 2. Validate package is not deleted
+            if (packageEntity.getStatus() != null && packageEntity.getStatus().equals("Deleted")) {
+                throw new IllegalArgumentException("Cannot confirm payment for deleted package");
+            }
+
+            // 3. Validate payment status is "Waiting for Payment"
+            if (!"Waiting for Payment".equals(packageEntity.getStatus())) {
+                throw new IllegalStateException(
+                    String.format("Package payment status is already '%s'. Cannot confirm payment.", 
+                                packageEntity.getStatus())
+                );
+            }
+
+            // 4. Update payment status
+            packageEntity.setStatus("Payment Confirmed");
+            
+            // 5. Save package
+            Package updatedPackage = packageDb.save(packageEntity);
+
+            // Log payment confirmation
+            System.out.println(String.format(
+                "Payment confirmed for Package ID: %s, Transaction ID: %s, Amount: %d, Method: %s",
+                requestDTO.getPackageId(),
+                requestDTO.getTransactionId(),
+                requestDTO.getAmount(),
+                requestDTO.getPaymentMethod()
+            ));
+
+            return updatedPackage;
+
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new RuntimeException("An error occurred while confirming payment: " + e.getMessage(), e);
         }
     }
 

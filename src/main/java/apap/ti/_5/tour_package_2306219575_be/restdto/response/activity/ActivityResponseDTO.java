@@ -22,4 +22,5 @@ public class ActivityResponseDTO {
     private LocalDateTime endDate;
     private String startLocation;
     private String endLocation;
+    private String createdBy;
 }

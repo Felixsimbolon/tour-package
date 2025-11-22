@@ -303,10 +303,7 @@ public class OrderedQuantityRestServiceImpl implements OrderedQuantityRestServic
             }
         }
         
-        // Validasi: OrderedActivities hanya dapat dihapus jika Plan masih dalam status Pending
-        if (!"Pending".equals(packageEntity.getStatus())) {
-            throw new IllegalArgumentException("OrderedActivities can only be deleted if Plan status is Pending");
-        }
+    
 
         // 2. Validasi Package status
         if (!"Pending".equals(packageEntity.getStatus())) {
@@ -344,7 +341,7 @@ public class OrderedQuantityRestServiceImpl implements OrderedQuantityRestServic
         if (planTotalOrderedQuota != null && planTotalOrderedQuota.equals(packageEntity.getQuota())) {
             plan.setStatus("Fulfilled");
         } else {
-            plan.setStatus("Pending");
+            plan.setStatus("Unfulfilled");
         }
     }
 

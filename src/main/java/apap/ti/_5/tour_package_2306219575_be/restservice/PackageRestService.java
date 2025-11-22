@@ -1,6 +1,7 @@
 package apap.ti._5.tour_package_2306219575_be.restservice;
 
 import apap.ti._5.tour_package_2306219575_be.model.Package;
+import apap.ti._5.tour_package_2306219575_be.restdto.request.packagedto.ConfirmPaymentRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.packagedto.CreatePackageRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.packagedto.UpdatePackageRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.packagedto.PackageDetailResponseDTO;
@@ -17,4 +18,6 @@ public interface PackageRestService {
     Package updatePackage(String id, UpdatePackageRequestDTO requestDTO);
     // New method for processing package
     ProcessPackageResponseDTO processPackage(String packageId);
+    // New method for payment confirmation (called by external Billing service)
+    Package confirmPayment(ConfirmPaymentRequestDTO requestDTO);
 }

@@ -1,7 +1,9 @@
 package apap.ti._5.tour_package_2306219575_be.config;
 
 import apap.ti._5.tour_package_2306219575_be.model.Activity;
+import apap.ti._5.tour_package_2306219575_be.model.EndUser;
 import apap.ti._5.tour_package_2306219575_be.repository.ActivityDb;
+import apap.ti._5.tour_package_2306219575_be.repository.UserDb;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.javafaker.Faker;
@@ -22,13 +24,21 @@ public class DataLoader {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Bean
-    CommandLineRunner initDatabase(ActivityDb activityDb) {
+    CommandLineRunner initDatabase(ActivityDb activityDb, UserDb userDb) {
         return args -> {
             // Check if data already exists
             if (activityDb.count() > 0) {
                 System.out.println("Database already has data. Skipping data generation.");
                 return;
             }
+            
+            // Get first user as creator (Superadmin or any vendor)
+            EndUser creator = userDb.findAll().stream().findFirst().orElse(null);
+            if (creator == null) {
+                System.out.println("No users found in database. Cannot create activities without a creator. Skipping data generation.");
+                return;
+            }
+            System.out.println("Using user '" + creator.getUsername() + "' as creator for dummy activities.");
 
             // Fetch provinces and regencies data
             Map<String, List<String>> provinceRegencies = fetchProvinceRegencies();
@@ -97,6 +107,7 @@ public class DataLoader {
                         .endDate(endDate)
                         .startLocation(location)
                         .endLocation(location2) // Assuming same location for simplicity
+                        .createdBy(creator.getId())
                         .build();
                 
                 activities.add(activity);

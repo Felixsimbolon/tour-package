@@ -1,7 +1,9 @@
 package apap.ti._5.tour_package_2306219575_be.restcontroller;
 
 import apap.ti._5.tour_package_2306219575_be.restdto.response.BaseResponseDTO;
+import apap.ti._5.tour_package_2306219575_be.restdto.response.statistics.MonthlyRevenueResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.statistics.StatisticsResponseDTO;
+import apap.ti._5.tour_package_2306219575_be.restdto.response.statistics.YearlyRevenueResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restservice.StatisticsRestService;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -66,11 +68,11 @@ public class StatisticsRestController {
     // New endpoint: Get yearly revenue breakdown by month
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Tour Package Vendor')")
     @GetMapping("/revenue/yearly/{year}")
-    public ResponseEntity<BaseResponseDTO<List<Map<String, Object>>>> getYearlyRevenue(@PathVariable Integer year) {
+    public ResponseEntity<BaseResponseDTO<List<YearlyRevenueResponseDTO>>> getYearlyRevenue(@PathVariable Integer year) {
         try {
-            List<Map<String, Object>> yearlyRevenue = statisticsRestService.getYearlyRevenue(year);
+            List<YearlyRevenueResponseDTO> yearlyRevenue = statisticsRestService.getYearlyRevenue(year);
             
-            BaseResponseDTO<List<Map<String, Object>>> response = new BaseResponseDTO<>();
+            BaseResponseDTO<List<YearlyRevenueResponseDTO>> response = new BaseResponseDTO<>();
             response.setStatus(HttpStatus.OK.value());
             response.setData(yearlyRevenue);
             response.setMessage("Yearly revenue retrieved successfully");
@@ -78,7 +80,7 @@ public class StatisticsRestController {
             
             return new ResponseEntity<>(response, HttpStatus.OK);
         } catch (Exception e) {
-            BaseResponseDTO<List<Map<String, Object>>> response = new BaseResponseDTO<>();
+            BaseResponseDTO<List<YearlyRevenueResponseDTO>> response = new BaseResponseDTO<>();
             response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
             response.setData(null);
             response.setMessage("An error occurred while retrieving yearly revenue: " + e.getMessage());
@@ -91,13 +93,13 @@ public class StatisticsRestController {
     // New endpoint: Get monthly revenue breakdown by activityType
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Tour Package Vendor')")
     @GetMapping("/revenue/monthly/{year}/{month}")
-    public ResponseEntity<BaseResponseDTO<Map<String, Object>>> getMonthlyRevenue(
+    public ResponseEntity<BaseResponseDTO<MonthlyRevenueResponseDTO>> getMonthlyRevenue(
             @PathVariable Integer year,
             @PathVariable Integer month) {
         try {
             // Validasi month range
             if (month < 1 || month > 12) {
-                BaseResponseDTO<Map<String, Object>> response = new BaseResponseDTO<>();
+                BaseResponseDTO<MonthlyRevenueResponseDTO> response = new BaseResponseDTO<>();
                 response.setStatus(HttpStatus.BAD_REQUEST.value());
                 response.setData(null);
                 response.setMessage("Month must be between 1 and 12");
@@ -106,9 +108,9 @@ public class StatisticsRestController {
                 return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
             }
 
-            Map<String, Object> monthlyRevenue = statisticsRestService.getMonthlyRevenue(year, month);
+            MonthlyRevenueResponseDTO monthlyRevenue = statisticsRestService.getMonthlyRevenue(year, month);
             
-            BaseResponseDTO<Map<String, Object>> response = new BaseResponseDTO<>();
+            BaseResponseDTO<MonthlyRevenueResponseDTO> response = new BaseResponseDTO<>();
             response.setStatus(HttpStatus.OK.value());
             response.setData(monthlyRevenue);
             response.setMessage("Monthly revenue retrieved successfully");
@@ -116,7 +118,7 @@ public class StatisticsRestController {
             
             return new ResponseEntity<>(response, HttpStatus.OK);
         } catch (Exception e) {
-            BaseResponseDTO<Map<String, Object>> response = new BaseResponseDTO<>();
+            BaseResponseDTO<MonthlyRevenueResponseDTO> response = new BaseResponseDTO<>();
             response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
             response.setData(null);
             response.setMessage("An error occurred while retrieving monthly revenue: " + e.getMessage());

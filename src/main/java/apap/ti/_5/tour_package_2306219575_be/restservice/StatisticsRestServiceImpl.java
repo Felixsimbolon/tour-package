@@ -2,8 +2,10 @@ package apap.ti._5.tour_package_2306219575_be.restservice;
 
 import apap.ti._5.tour_package_2306219575_be.model.OrderedQuantity;
 import apap.ti._5.tour_package_2306219575_be.repository.OrderedQuantityDb;
+import apap.ti._5.tour_package_2306219575_be.restdto.response.statistics.MonthlyRevenueResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.statistics.RevenueByActivityTypeResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.statistics.StatisticsResponseDTO;
+import apap.ti._5.tour_package_2306219575_be.restdto.response.statistics.YearlyRevenueResponseDTO;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -149,7 +151,7 @@ public class StatisticsRestServiceImpl implements StatisticsRestService {
     }
 
     @Override
-    public List<Map<String, Object>> getYearlyRevenue(Integer year) {
+    public List<YearlyRevenueResponseDTO> getYearlyRevenue(Integer year) {
         // Get all fulfilled OrderedQuantity
         List<OrderedQuantity> fulfilledOrderedQuantities = orderedQuantityDb.findAll().stream()
                 .filter(oq -> !oq.getDeleted())
@@ -157,13 +159,13 @@ public class StatisticsRestServiceImpl implements StatisticsRestService {
                 .collect(Collectors.toList());
 
         // Initialize revenue for all 12 months
-        List<Map<String, Object>> monthlyData = new ArrayList<>();
+        List<YearlyRevenueResponseDTO> monthlyData = new ArrayList<>();
         for (int month = 1; month <= 12; month++) {
-            Map<String, Object> monthData = new HashMap<>();
-            monthData.put("month", month);
-            monthData.put("year", year);
-            monthData.put("totalRevenue", 0L);
-            monthlyData.add(monthData);
+            monthlyData.add(YearlyRevenueResponseDTO.builder()
+                    .month(month)
+                    .year(year)
+                    .totalRevenue(0L)
+                    .build());
         }
 
         // Calculate revenue for each month
@@ -180,9 +182,8 @@ public class StatisticsRestServiceImpl implements StatisticsRestService {
                     YearMonth endYearMonth = YearMonth.of(oqEnd.getYear(), oqEnd.getMonthValue());
 
                     if (!startYearMonth.isAfter(filterYearMonth) && !endYearMonth.isBefore(filterYearMonth)) {
-                        Map<String, Object> monthData = monthlyData.get(month - 1);
-                        Long currentRevenue = (Long) monthData.get("totalRevenue");
-                        monthData.put("totalRevenue", currentRevenue + revenue);
+                        YearlyRevenueResponseDTO monthData = monthlyData.get(month - 1);
+                        monthData.setTotalRevenue(monthData.getTotalRevenue() + revenue);
                     }
                 }
             }
@@ -192,7 +193,7 @@ public class StatisticsRestServiceImpl implements StatisticsRestService {
     }
 
     @Override
-    public Map<String, Object> getMonthlyRevenue(Integer year, Integer month) {
+    public MonthlyRevenueResponseDTO getMonthlyRevenue(Integer year, Integer month) {
         // Get all fulfilled OrderedQuantity
         List<OrderedQuantity> fulfilledOrderedQuantities = orderedQuantityDb.findAll().stream()
                 .filter(oq -> !oq.getDeleted())
@@ -218,13 +219,20 @@ public class StatisticsRestServiceImpl implements StatisticsRestService {
         revenueByType.putIfAbsent("Accommodation", 0L);
         revenueByType.putIfAbsent("Vehicle Rental", 0L);
 
-        // Build response
-        Map<String, Object> response = new HashMap<>();
-        response.put("year", year);
-        response.put("month", month);
-        response.put("totalRevenue", totalRevenue);
-        response.put("revenueByActivityType", revenueByType);
+        // Convert to list of DTO
+        List<RevenueByActivityTypeResponseDTO> revenueList = revenueByType.entrySet().stream()
+                .map(entry -> RevenueByActivityTypeResponseDTO.builder()
+                        .activityType(entry.getKey())
+                        .totalRevenue(entry.getValue())
+                        .build())
+                .sorted((a, b) -> b.getTotalRevenue().compareTo(a.getTotalRevenue()))
+                .collect(Collectors.toList());
 
-        return response;
+        return MonthlyRevenueResponseDTO.builder()
+                .year(year)
+                .month(month)
+                .totalRevenue(totalRevenue)
+                .revenueByActivityType(revenueList)
+                .build();
     }
 }

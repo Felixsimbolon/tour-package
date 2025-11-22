@@ -45,6 +45,9 @@ public class WebSecurityConfig {
  
     @Autowired
     private JwtTokenFilter jwtTokenFilter;
+
+    @Autowired
+    private ApiKeyAuthFilter apiKeyAuthFilter;
  
     // ===================== CORS CONFIGURATION =====================
     @Bean
@@ -81,6 +84,9 @@ public class WebSecurityConfig {
                 // Public endpoints - no authentication needed
                 .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/validate-token").permitAll()
                 
+                // Payment confirmation endpoint - authenticated via API Key
+                .requestMatchers("/api/package/payment/confirm").permitAll()
+                
                 // Swagger/OpenAPI documentation endpoints
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 
@@ -88,6 +94,7 @@ public class WebSecurityConfig {
                 .anyRequest().authenticated()
             )
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .addFilterBefore(apiKeyAuthFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(jwtTokenFilter, UsernamePasswordAuthenticationFilter.class)
             .exceptionHandling(e -> e
                 .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))

@@ -17,9 +17,6 @@ public class CreatePackageRequestDTO {
     @NotBlank(message = "Package name is required")
     private String packageName;
     
-    @NotBlank(message = "User ID is required")
-    private String userId;
-    
     @NotNull(message = "Quota is required")
     @Min(value = 1, message = "Quota must be greater than 0")
     private Integer quota;

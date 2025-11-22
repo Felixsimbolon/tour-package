@@ -44,9 +44,22 @@ public class PlanRestServiceImpl implements PlanRestService {
     @Override
     @Transactional
     public CreatePlanResponseDTO createPlan(String packageId, CreatePlanRequestDTO requestDTO) {
+        // Get current user from SecurityContext
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        JwtUserDetails userDetails = (JwtUserDetails) authentication.getPrincipal();
+        String currentUserId = userDetails.getId().toString();
+        String currentUserRole = userDetails.getRole();
+        
         // Validasi package exists dan tidak deleted
         Package packageEntity = packageDb.findByIdNotDeleted(packageId)
                 .orElseThrow(() -> new IllegalArgumentException("Package not found with id: " + packageId));
+        
+        // RBAC: Customer hanya bisa create plan di package sendiri
+        if ("Customer".equals(currentUserRole)) {
+            if (!currentUserId.equals(packageEntity.getUserId())) {
+                throw new IllegalArgumentException("Customer can only create plans in their own packages");
+            }
+        }
 
         // Validasi package status harus Pending
         if (!"Pending".equals(packageEntity.getStatus())) {
@@ -109,7 +122,7 @@ public class PlanRestServiceImpl implements PlanRestService {
                 .endDate(requestDTO.getEndDate())
                 .startLocation(requestDTO.getStartLocation())
                 .endLocation(requestDTO.getEndLocation())
-                .status("Pending")
+                .status("Unfulfilled")
                 .price(0L)
                 .build();
 
@@ -187,8 +200,24 @@ public class PlanRestServiceImpl implements PlanRestService {
     @Override
     @Transactional(readOnly = true)
     public PlanDetailResponseDTO getPlanForEdit(UUID planId) {
+        // Get current user from SecurityContext
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        JwtUserDetails userDetails = (JwtUserDetails) authentication.getPrincipal();
+        String currentUserId = userDetails.getId().toString();
+        String currentUserRole = userDetails.getRole();
+        
         Plan plan = planDb.findByIdNotDeleted(planId)
                 .orElseThrow(() -> new IllegalArgumentException("Plan not found with id: " + planId));
+        
+        // Get package to check ownership
+        Package packageEntity = plan.getPackageEntity();
+        
+        // RBAC: Customer hanya bisa edit plan dari package sendiri
+        if ("Customer".equals(currentUserRole)) {
+            if (!currentUserId.equals(packageEntity.getUserId())) {
+                throw new IllegalArgumentException("Customer can only edit plans from their own packages");
+            }
+        }
 
         return convertToPlanDetailResponseDTO(plan);
     }
@@ -196,6 +225,12 @@ public class PlanRestServiceImpl implements PlanRestService {
     @Override
     @Transactional
     public PlanDetailResponseDTO updatePlan(UUID planId, UpdatePlanRequestDTO requestDTO) {
+        // Get current user from SecurityContext
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        JwtUserDetails userDetails = (JwtUserDetails) authentication.getPrincipal();
+        String currentUserId = userDetails.getId().toString();
+        String currentUserRole = userDetails.getRole();
+        
         // Get plan yang tidak deleted
         Plan plan = planDb.findByIdNotDeleted(planId)
                 .orElseThrow(() -> new IllegalArgumentException("Plan not found with id: " + planId));
@@ -203,15 +238,22 @@ public class PlanRestServiceImpl implements PlanRestService {
         // Validasi package exists dan tidak deleted
         Package packageEntity = packageDb.findByIdNotDeleted(plan.getPackageEntity().getId())
                 .orElseThrow(() -> new IllegalArgumentException("Package not found"));
+        
+        // RBAC: Customer hanya bisa update plan dari package sendiri
+        if ("Customer".equals(currentUserRole)) {
+            if (!currentUserId.equals(packageEntity.getUserId())) {
+                throw new IllegalArgumentException("Customer can only update plans from their own packages");
+            }
+        }
 
         // Validasi package status harus Pending
         if (!"Pending".equals(packageEntity.getStatus())) {
             throw new IllegalArgumentException("Only plans in packages with status 'Pending' can be updated");
         }
         
-        // Validasi plan status harus Pending
-        if (!"Pending".equals(plan.getStatus())) {
-            throw new IllegalArgumentException("Only plans with status 'Pending' can be updated");
+        // Validasi plan status harus Unfulfilled
+        if (!"Unfulfilled".equals(plan.getStatus())) {
+            throw new IllegalArgumentException("Only plans with status 'Unfulfilled' can be updated");
         }
 
         for (OrderedQuantity oq : plan.getOrderedQuantities()) {
@@ -278,6 +320,12 @@ public class PlanRestServiceImpl implements PlanRestService {
     @Override
     @Transactional
     public PlanDetailResponseDTO deletePlan(UUID planId) {
+        // Get current user from SecurityContext
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        JwtUserDetails userDetails = (JwtUserDetails) authentication.getPrincipal();
+        String currentUserId = userDetails.getId().toString();
+        String currentUserRole = userDetails.getRole();
+        
         // Get plan yang tidak deleted
         Plan plan = planDb.findByIdNotDeleted(planId)
                 .orElseThrow(() -> new IllegalArgumentException("Plan not found with id: " + planId));
@@ -285,17 +333,20 @@ public class PlanRestServiceImpl implements PlanRestService {
         // Validasi package exists dan tidak deleted
         Package packageEntity = packageDb.findByIdNotDeleted(plan.getPackageEntity().getId())
                 .orElseThrow(() -> new IllegalArgumentException("Package not found"));
+        
+        // RBAC: Customer hanya bisa delete plan dari package sendiri
+        if ("Customer".equals(currentUserRole)) {
+            if (!currentUserId.equals(packageEntity.getUserId())) {
+                throw new IllegalArgumentException("Customer can only delete plans from their own packages");
+            }
+        }
 
         // Validasi package status harus Pending
         if (!"Pending".equals(packageEntity.getStatus())) {
             throw new IllegalArgumentException("Only plans in packages with status 'Pending' can be deleted");
         }
         
-        // Validasi plan status harus Pending
-        if (!"Pending".equals(plan.getStatus())) {
-            throw new IllegalArgumentException("Only plans with status 'Pending' can be deleted");
-        }
-
+      
         // 1. Get all ordered quantities for this plan (yang tidak deleted)
         List<OrderedQuantity> orderedQuantities = orderedQuantityDb.findByPlanIdNotDeleted(plan.getId());
         
@@ -411,9 +462,22 @@ public class PlanRestServiceImpl implements PlanRestService {
     @Override
     @Transactional(readOnly = true)
     public CreatePlanResponseDTO getCreatePlanForm(String packageId) {
+        // Get current user from SecurityContext
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        JwtUserDetails userDetails = (JwtUserDetails) authentication.getPrincipal();
+        String currentUserId = userDetails.getId().toString();
+        String currentUserRole = userDetails.getRole();
+        
         // Validasi package exists dan tidak deleted
         Package packageEntity = packageDb.findByIdNotDeleted(packageId)
                 .orElseThrow(() -> new IllegalArgumentException("Package not found with id: " + packageId));
+        
+        // RBAC: Customer hanya bisa access create form untuk package sendiri
+        if ("Customer".equals(currentUserRole)) {
+            if (!currentUserId.equals(packageEntity.getUserId())) {
+                throw new IllegalArgumentException("Customer can only create plans in their own packages");
+            }
+        }
 
         // Validasi package status harus Pending
         if (!"Pending".equals(packageEntity.getStatus())) {
