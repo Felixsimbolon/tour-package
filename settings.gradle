@@ -1,7 +1,7 @@
 pluginManagement {
     repositories {
+        mavenCentral() // <--- Taruh ini di urutan PERTAMA
         gradlePluginPortal()
-        mavenCentral()
     }
 }
 
