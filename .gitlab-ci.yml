@@ -12,7 +12,7 @@ build:
   image: eclipse-temurin:21-jdk
   script:
     - chmod +x ./gradlew
-    - ./gradlew clean bootJar -x test
+    - ./gradlew clean build -x test
     - cp $(find build/libs -name "*.jar" | head -n 1) app.jar
   artifacts:
     paths:
