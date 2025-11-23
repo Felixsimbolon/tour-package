@@ -12,8 +12,13 @@ build:
   image: eclipse-temurin:21-jdk
   script:
     - chmod +x ./gradlew
-    - ./gradlew clean build -x test
+    - ./gradlew clean build -x test --refresh-dependencies --no-daemon
     - cp $(find build/libs -name "*.jar" | head -n 1) app.jar
+  cache:
+    key: ${CI_COMMIT_REF_SLUG}
+    paths:
+      - .gradle/wrapper
+      - .gradle/caches
   artifacts:
     paths:
       - app.jar

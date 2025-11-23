@@ -10,7 +10,7 @@ COPY gradle ./gradle
 # 2. Download Dependencies (PRE-FETCH)
 # Langkah ini akan dicache oleh Docker selama file build.gradle tidak berubah.
 # Kita jalankan task ringan 'dependencies' atau 'classes' untuk memancing download.
-RUN gradle dependencies --no-daemon --stacktrace
+RUN gradle dependencies --no-daemon --refresh-dependencies || gradle dependencies --no-daemon --refresh-dependencies
 # 3. Baru copy Source Code (Sering berubah)
 COPY src ./src
 
