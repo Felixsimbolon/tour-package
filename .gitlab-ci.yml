@@ -22,7 +22,7 @@ build:
       - k8s/service.yaml
     expire_in: 1 hour
   only:
-    - master
+    - deployment
 
 docker-push:
   stage: docker-push
