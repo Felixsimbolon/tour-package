@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import apap.ti._5.tour_package_2306219575_be.restdto.request.enduser.UpdateEndUserRequestDTO;
+import apap.ti._5.tour_package_2306219575_be.restdto.request.enduser.SaldoUpdateRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.BaseResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.enduser.UserResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restservice.EndUserRestService;
@@ -178,6 +179,94 @@ public class EndUserRestController {
             throw new ResponseStatusException(
                 HttpStatus.INTERNAL_SERVER_ERROR,
                 "An error occurred while updating user: " + e.getMessage()
+            );
+        }
+    }
+    
+    /**
+     * TOPUP CUSTOMER SALDO (API_KEY protected)
+     * POST /api/users/topup
+     * 
+     * Protected by API_KEY authentication
+     * Body: { "userId": "string", "amount": number }
+     */
+    @PostMapping("/topup")
+    public ResponseEntity<BaseResponseDTO<UserResponseDTO>> topupSaldo(
+            @Valid @RequestBody SaldoUpdateRequestDTO request,
+            BindingResult bindingResult) {
+        
+        // Validasi input
+        if (bindingResult.hasErrors()) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                bindingResult.getAllErrors().get(0).getDefaultMessage()
+            );
+        }
+        
+        try {
+            UserResponseDTO updatedUser = endUserRestService.topupSaldo(
+                request.getUserId(), 
+                request.getAmount()
+            );
+            
+            BaseResponseDTO<UserResponseDTO> response = new BaseResponseDTO<>();
+            response.setStatus(HttpStatus.OK.value());
+            response.setMessage("Saldo berhasil ditambahkan");
+            response.setData(updatedUser);
+            response.setTimestamp(Date.from(LocalDateTime.now().atZone(ZoneId.systemDefault()).toInstant()));
+            
+            return new ResponseEntity<>(response, HttpStatus.OK);
+            
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        } catch (Exception e) {
+            throw new ResponseStatusException(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "An error occurred while topping up saldo: " + e.getMessage()
+            );
+        }
+    }
+    
+    /**
+     * PAYMENT DEDUCT CUSTOMER SALDO (API_KEY protected)
+     * POST /api/users/payment
+     * 
+     * Protected by API_KEY authentication
+     * Body: { "userId": "string", "amount": number }
+     */
+    @PostMapping("/payment")
+    public ResponseEntity<BaseResponseDTO<UserResponseDTO>> paymentSaldo(
+            @Valid @RequestBody SaldoUpdateRequestDTO request,
+            BindingResult bindingResult) {
+        
+        // Validasi input
+        if (bindingResult.hasErrors()) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                bindingResult.getAllErrors().get(0).getDefaultMessage()
+            );
+        }
+        
+        try {
+            UserResponseDTO updatedUser = endUserRestService.paymentSaldo(
+                request.getUserId(), 
+                request.getAmount()
+            );
+            
+            BaseResponseDTO<UserResponseDTO> response = new BaseResponseDTO<>();
+            response.setStatus(HttpStatus.OK.value());
+            response.setMessage("Pembayaran berhasil, saldo telah dikurangi");
+            response.setData(updatedUser);
+            response.setTimestamp(Date.from(LocalDateTime.now().atZone(ZoneId.systemDefault()).toInstant()));
+            
+            return new ResponseEntity<>(response, HttpStatus.OK);
+            
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        } catch (Exception e) {
+            throw new ResponseStatusException(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "An error occurred while processing payment: " + e.getMessage()
             );
         }
     }

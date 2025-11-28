@@ -46,3 +46,8 @@ spec:
                 secretKeyRef:
                   name: tour-package-secret
                   key: CORS_ALLOWED_ORIGINS
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: tour-package-secret
+                  key: API_KEY

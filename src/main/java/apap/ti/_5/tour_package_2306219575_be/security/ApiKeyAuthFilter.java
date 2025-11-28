@@ -17,38 +17,46 @@ import java.util.Collections;
 @Component
 public class ApiKeyAuthFilter extends OncePerRequestFilter {
 
-    @Value("${app.api.key:BILLING_SERVICE_API_KEY_2024}")
+    @Value("${app.api.key:API_KEY_APAP}")
     private String validApiKey;
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+    protected void doFilterInternal(HttpServletRequest request, 
+                                    HttpServletResponse response, 
+                                    FilterChain filterChain)
             throws ServletException, IOException {
         
         String requestPath = request.getRequestURI();
         
-        // Only apply API Key auth for payment confirmation endpoint
-        if (requestPath.startsWith("/api/package/payment/confirm")) {
+        // Check if this endpoint requires API Key authentication
+        boolean requiresApiKey = requestPath.startsWith("/api/package/payment/confirm") ||
+                                 requestPath.startsWith("/api/users/topup") ||
+                                 requestPath.startsWith("/api/users/payment");
+        
+        if (requiresApiKey) {
             String apiKey = request.getHeader("X-API-Key");
             
+            // Check if API Key header exists
             if (apiKey == null || apiKey.isEmpty()) {
                 response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                 response.setContentType("application/json");
-                response.getWriter().write("{\"message\": \"API Key is required\", \"status\": 401}");
+                response.getWriter().write("{\"status\": 401, \"message\": \"API Key is required\", \"error\": \"Missing X-API-Key header\"}");
                 return;
             }
             
+            // Validate API Key
             if (!validApiKey.equals(apiKey)) {
                 response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                 response.setContentType("application/json");
-                response.getWriter().write("{\"message\": \"Invalid API Key\", \"status\": 403}");
+                response.getWriter().write("{\"status\": 403, \"message\": \"Invalid API Key\", \"error\": \"The provided API Key is not valid\"}");
                 return;
             }
             
             // Set authentication for API Key
             UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                    "BILLING_SERVICE", 
+                    "API_SERVICE", 
                     null, 
-                    Collections.singletonList(new SimpleGrantedAuthority("ROLE_API"))
+                    Collections.singletonList(new SimpleGrantedAuthority("ROLE_API_KEY"))
             );
             SecurityContextHolder.getContext().setAuthentication(authentication);
         }

@@ -8,6 +8,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Data
 @Builder    
@@ -41,6 +42,9 @@ public class Package {
     @Column(name = "status", nullable = false)
     @Builder.Default
     private String status = "Pending";
+
+    @Column(name = "bill_id")
+    private UUID billId;
 
     @OneToMany(mappedBy = "packageEntity", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Plan> listPlan;

@@ -213,7 +213,7 @@ public class PackageRestController {
     }
     // NEW ENDPOINT: Process Package (Customer only)
     @PutMapping("/{id}/process")
-    @PreAuthorize("hasAuthority('Customer')")
+    @PreAuthorize("hasAnyAuthority('Customer', 'Superadmin')")  // ✅ Pakai hasAnyAuthority untuk multiple roles
     public ResponseEntity<BaseResponseDTO<ProcessPackageResponseDTO>> processPackage(@PathVariable String id) {
         try {
             ProcessPackageResponseDTO result = packageRestService.processPackage(id);

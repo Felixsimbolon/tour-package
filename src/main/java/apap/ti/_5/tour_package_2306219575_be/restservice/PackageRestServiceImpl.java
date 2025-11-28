@@ -3,11 +3,14 @@ package apap.ti._5.tour_package_2306219575_be.restservice;
 import apap.ti._5.tour_package_2306219575_be.model.Package;
 import apap.ti._5.tour_package_2306219575_be.model.Plan;
 import apap.ti._5.tour_package_2306219575_be.model.Activity;
+import apap.ti._5.tour_package_2306219575_be.model.EndUser;
 import apap.ti._5.tour_package_2306219575_be.model.OrderedQuantity;
 import apap.ti._5.tour_package_2306219575_be.repository.ActivityDb;
 import apap.ti._5.tour_package_2306219575_be.repository.OrderedQuantityDb;
 import apap.ti._5.tour_package_2306219575_be.repository.PackageDb;
 import apap.ti._5.tour_package_2306219575_be.repository.PlanDb;
+import apap.ti._5.tour_package_2306219575_be.repository.UserDb;
+import apap.ti._5.tour_package_2306219575_be.restdto.external.BillResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.packagedto.ConfirmPaymentRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.packagedto.CreatePackageRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.packagedto.UpdatePackageRequestDTO;
@@ -25,9 +28,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -37,16 +42,22 @@ public class PackageRestServiceImpl implements PackageRestService {
     private final PlanDb planDb;
     private final OrderedQuantityDb orderedQuantityDb;
     private final ActivityDb activityDb;
+    private final ExternalApiService externalApiService;
+    private final UserDb userDb;
 
     public PackageRestServiceImpl(
             PackageDb packageDb,
             PlanDb planDb,
             OrderedQuantityDb orderedQuantityDb,
-            ActivityDb activityDb) {
+            ActivityDb activityDb,
+            ExternalApiService externalApiService,
+            UserDb userDb) {
         this.packageDb = packageDb;
         this.planDb = planDb;
         this.orderedQuantityDb = orderedQuantityDb;
         this.activityDb = activityDb;
+        this.externalApiService = externalApiService;
+        this.userDb = userDb;
     }
 
     @Override
@@ -373,17 +384,31 @@ public class PackageRestServiceImpl implements PackageRestService {
                 }
             }
 
-            // 6. Update package status to Processed
-            packageEntity.setStatus("Processed");
+            // 6. Call external billing API to create bill
+            BillResponseDTO billResponse = externalApiService.createBill(
+                packageEntity.getUserId(),
+                "TourPackage",
+                packageEntity.getId(),
+                BigDecimal.valueOf(packageEntity.getPrice()),
+                "Process package: " + packageEntity.getPackageName()
+            );
+
+            if (billResponse == null) {
+                throw new IllegalStateException("Failed to create bill. Please try again later.");
+            }
+
+            // 7. Update package status to "Waiting for Payment" and set billId
+            packageEntity.setStatus("Waiting for Payment");
+            packageEntity.setBillId(billResponse.getId());
             Package processedPackage = packageDb.save(packageEntity);
 
-            // 7. Return response
+            // 8. Return response
             return ProcessPackageResponseDTO.builder()
                     .packageId(processedPackage.getId())
                     .packageName(processedPackage.getPackageName())
                     .status(processedPackage.getStatus())
-                    .message(String.format("Package has been successfully processed. %d plan(s) processed with quota %d each.", 
-                                        plans.size(), packageEntity.getQuota()))
+                    .message(String.format("Package has been successfully processed. %d plan(s) processed with quota %d each. Bill created with ID: %s", 
+                                        plans.size(), packageEntity.getQuota(), billResponse.getId()))
                     .build();
                     
         } catch (IllegalArgumentException | IllegalStateException e) {
@@ -397,37 +422,46 @@ public class PackageRestServiceImpl implements PackageRestService {
     @Transactional
     public Package confirmPayment(ConfirmPaymentRequestDTO requestDTO) {
         try {
-            // 1. Validate package exists
-            Package packageEntity = packageDb.findById(requestDTO.getPackageId())
-                    .orElseThrow(() -> new IllegalArgumentException("Package not found with id: " + requestDTO.getPackageId()));
+            // 1. Find package by billId and userId (customerId)
+            Package packageEntity = packageDb.findAll().stream()
+                    .filter(pkg -> requestDTO.getBillId().equals(pkg.getBillId()) && 
+                                   requestDTO.getCustomerId().equals(pkg.getUserId()))
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException(
+                        String.format("Package not found with billId: %s and customerId: %s", 
+                                    requestDTO.getBillId(), requestDTO.getCustomerId())));
 
-            // 2. Validate package is not deleted
-            if (packageEntity.getStatus() != null && packageEntity.getStatus().equals("Deleted")) {
-                throw new IllegalArgumentException("Cannot confirm payment for deleted package");
-            }
-
-            // 3. Validate payment status is "Waiting for Payment"
+            // 2. Validate package status is "Waiting for Payment"
             if (!"Waiting for Payment".equals(packageEntity.getStatus())) {
                 throw new IllegalStateException(
-                    String.format("Package payment status is already '%s'. Cannot confirm payment.", 
+                    String.format("Package status must be 'Waiting for Payment'. Current status: %s", 
                                 packageEntity.getStatus())
                 );
             }
 
-            // 4. Update payment status
+            // 3. Find customer and validate
+            EndUser customer = userDb.findById(UUID.fromString(requestDTO.getCustomerId()))
+                    .orElseThrow(() -> new IllegalArgumentException("Customer not found with id: " + requestDTO.getCustomerId()));
+
+            // 4. Validate customer saldo
+            if (customer.getSaldo() == null || customer.getSaldo() < packageEntity.getPrice()) {
+                throw new IllegalStateException(
+                    String.format("Insufficient balance. Required: %d, Available: %d", 
+                                packageEntity.getPrice(), customer.getSaldo() != null ? customer.getSaldo() : 0L)
+                );
+            }
+
+            // 5. Reduce customer saldo
+            customer.setSaldo(customer.getSaldo() - packageEntity.getPrice());
+            userDb.save(customer);
+
+            // 6. Update package status to "Payment Confirmed"
             packageEntity.setStatus("Payment Confirmed");
-            
-            // 5. Save package
             Package updatedPackage = packageDb.save(packageEntity);
 
-            // Log payment confirmation
-            System.out.println(String.format(
-                "Payment confirmed for Package ID: %s, Transaction ID: %s, Amount: %d, Method: %s",
-                requestDTO.getPackageId(),
-                requestDTO.getTransactionId(),
-                requestDTO.getAmount(),
-                requestDTO.getPaymentMethod()
-            ));
+            System.out.println("[PackageRestServiceImpl] Payment confirmed for package: " + updatedPackage.getId());
+            System.out.println("[PackageRestServiceImpl] New status: " + updatedPackage.getStatus());
+            System.out.println("[PackageRestServiceImpl] Customer " + customer.getId() + " saldo reduced by: " + packageEntity.getPrice());
 
             return updatedPackage;
 

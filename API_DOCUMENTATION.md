@@ -16,16 +16,27 @@
 
 ## 🔐 Authentication
 
-API ini menggunakan **JWT (JSON Web Token)** dengan 2 metode autentikasi:
+API ini mendukung **3 metode autentikasi**:
 
-### 1. **Cookie-based Authentication (Recommended)**
+### 1. **Cookie-based Authentication (Recommended for Web)**
 - Token disimpan di HTTP-only cookie dengan nama `JWT_TOKEN`
 - Otomatis dikirim oleh browser pada setiap request
 - Lebih aman dari XSS attacks
+- Digunakan untuk endpoint yang memerlukan autentikasi user
 
 ### 2. **Bearer Token Authentication**
 - Token dikirim via HTTP header: `Authorization: Bearer <token>`
 - Untuk client non-browser (mobile app, service-to-service)
+- Digunakan untuk endpoint yang memerlukan autentikasi user
+
+### 3. **API Key Authentication**
+- API Key dikirim via HTTP header: `X-API-Key: <your_api_key>`
+- Khusus untuk **service-to-service communication**
+- Digunakan untuk endpoint berikut:
+  - `POST /api/package/payment/confirm` - Konfirmasi pembayaran dari Billing Service
+  - `POST /api/users/topup` - Topup saldo customer (dari Billing Service)
+  - `POST /api/users/payment` - Deduct saldo customer untuk pembayaran (dari Billing Service)
+- Default API Key: `BILLING_SERVICE_API_KEY_2024` (dapat dikonfigurasi via `app.api.key`)
 
 ---
 
@@ -71,6 +82,8 @@ Atau, jika ingin menggunakan Bearer token:
 - `GET /api/users/{id}` - Get user by ID
 - `PUT /api/users/{id}` - Update user profile
 - `GET /api/users/customers` - Get all customers
+- `POST /api/users/topup` - Topup customer saldo (**API_KEY protected**)
+- `POST /api/users/payment` - Deduct customer saldo for payment (**API_KEY protected**)
 
 ### **Packages**
 - `GET /api/packages` - Get all packages

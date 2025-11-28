@@ -58,4 +58,20 @@ public interface EndUserRestService {
      * @return Updated user details
      */
     UserResponseDTO updateEndUser(String identifier, UpdateEndUserRequestDTO request, String currentUserRole, UUID currentUserId);
+    
+    /**
+     * Topup customer saldo (API_KEY protected)
+     * @param userId User ID to topup
+     * @param amount Amount to add
+     * @return Updated user details
+     */
+    UserResponseDTO topupSaldo(String userId, Long amount);
+    
+    /**
+     * Deduct customer saldo for payment (API_KEY protected)
+     * @param userId User ID to deduct from
+     * @param amount Amount to deduct
+     * @return Updated user details
+     */
+    UserResponseDTO paymentSaldo(String userId, Long amount);
 }

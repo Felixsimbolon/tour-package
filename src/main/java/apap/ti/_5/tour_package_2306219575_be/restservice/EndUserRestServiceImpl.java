@@ -16,6 +16,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.PostConstruct;
+import jakarta.transaction.Transactional;
 import apap.ti._5.tour_package_2306219575_be.model.EndUser;
 import apap.ti._5.tour_package_2306219575_be.model.Role;
 import apap.ti._5.tour_package_2306219575_be.repository.UserDb;
@@ -359,4 +360,60 @@ public class EndUserRestServiceImpl implements EndUserRestService {
         
         return user;
     }
+    
+    @Override
+    @Transactional
+    public UserResponseDTO topupSaldo(String userId, Long amount) {
+        // Find user by identifier
+        EndUser user = findUserByIdentifier(userId);
+        
+        if (user == null) {
+            throw new IllegalArgumentException("User not found with identifier: " + userId);
+        }
+        
+        // Check if user is a Customer
+        if (!"Customer".equalsIgnoreCase(user.getRole().getRoleName())) {
+            throw new IllegalArgumentException("Only customers can have saldo balance");
+        }
+        
+        // Add amount to current saldo
+        Long currentSaldo = user.getSaldo() != null ? user.getSaldo() : 0L;
+        user.setSaldo(currentSaldo + amount);
+        
+        // Save updated user
+        EndUser updatedUser = endUserRepository.save(user);
+        
+        return convertToUserResponseDTO(updatedUser);
+    }
+    
+    @Override
+    @Transactional
+    public UserResponseDTO paymentSaldo(String userId, Long amount) {
+        // Find user by identifier
+        EndUser user = findUserByIdentifier(userId);
+        
+        if (user == null) {
+            throw new IllegalArgumentException("User not found with identifier: " + userId);
+        }
+        
+        // Check if user is a Customer
+        if (!"Customer".equalsIgnoreCase(user.getRole().getRoleName())) {
+            throw new IllegalArgumentException("Only customers can have saldo balance");
+        }
+        
+        // Check if user has sufficient balance
+        Long currentSaldo = user.getSaldo() != null ? user.getSaldo() : 0;
+        if (currentSaldo < 0) {
+            throw new IllegalArgumentException("Insufficient balance. Current saldo: " + currentSaldo + ", Required: " + amount);
+        }
+        
+        // Deduct amount from current saldo
+        user.setSaldo(currentSaldo - amount);
+        
+        // Save updated user
+        EndUser updatedUser = endUserRepository.save(user);
+        
+        return convertToUserResponseDTO(updatedUser);
+    }
 }
+

@@ -4,12 +4,12 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.UUID;
+
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 public class ConfirmPaymentRequestDTO {
-    private String packageId;
-    private String transactionId;
-    private String paymentMethod;
-    private Long amount;
+    private UUID billId;
+    private String customerId;
 }

@@ -20,6 +20,8 @@ tour-package-be:
   app:
     jwtSecret: "tKUDHJlAOPnlEcUvgppGuFBEGiRxVrdtfzIu"
     jwtExpirationMs: 86400000
+    api:
+        key: ${API_KEY:API_KEY_APAP}
 
 # SpringDoc OpenAPI Configuration
 springdoc:
