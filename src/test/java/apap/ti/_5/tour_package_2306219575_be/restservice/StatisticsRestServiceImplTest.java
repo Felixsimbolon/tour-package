@@ -4,10 +4,14 @@ import apap.ti._5.tour_package_2306219575_be.model.Activity;
 import apap.ti._5.tour_package_2306219575_be.model.OrderedQuantity;
 import apap.ti._5.tour_package_2306219575_be.model.Plan;
 import apap.ti._5.tour_package_2306219575_be.repository.OrderedQuantityDb;
+import apap.ti._5.tour_package_2306219575_be.restdto.response.statistics.MonthlyRevenueResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.statistics.RevenueByActivityTypeResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.statistics.StatisticsResponseDTO;
+import apap.ti._5.tour_package_2306219575_be.restdto.response.statistics.YearlyRevenueResponseDTO;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -17,13 +21,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDateTime;
 import java.util.*;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-public class StatisticsRestServiceImplTest {
+class StatisticsRestServiceImplTest {
 
     @Mock
     private OrderedQuantityDb orderedQuantityDb;
@@ -31,641 +33,925 @@ public class StatisticsRestServiceImplTest {
     @InjectMocks
     private StatisticsRestServiceImpl statisticsService;
 
-    private Activity akomodasiActivity1;
-    private Activity akomodasiActivity2;
-    private Activity transportasiActivity;
-    private Activity konsumsiActivity;
-    private Plan testPlan;
+    private OrderedQuantity orderedQuantity1;
+    private OrderedQuantity orderedQuantity2;
+    private OrderedQuantity orderedQuantity3;
+    private OrderedQuantity orderedQuantity4;
+    private OrderedQuantity orderedQuantity5;
+    private Plan fulfilledPlan;
+    private Plan pendingPlan;
+    private Activity flightActivity;
+    private Activity accommodationActivity;
+    private Activity vehicleRentalActivity;
 
     @BeforeEach
     void setUp() {
-        // Setup test Plan (minimal, hanya untuk relasi)
-        testPlan = Plan.builder()
+        // Setup Plan entities
+        fulfilledPlan = Plan.builder()
                 .id(UUID.randomUUID())
-                .planName("Test Plan")
-                .build();
-
-        // Setup Activities dengan berbagai tipe
-        akomodasiActivity1 = Activity.builder()
-                .id("ACT-001")
-                .activityName("Hotel Stay")
-                .activityType("Akomodasi")
-                .price(500000L)
-                .startDate(LocalDateTime.of(2024, 6, 1, 0, 0))
-                .endDate(LocalDateTime.of(2024, 6, 5, 0, 0))
-                .build();
-
-        akomodasiActivity2 = Activity.builder()
-                .id("ACT-002")
-                .activityName("Villa Rent")
-                .activityType("Akomodasi")
-                .price(800000L)
-                .startDate(LocalDateTime.of(2024, 6, 10, 0, 0))
-                .endDate(LocalDateTime.of(2024, 6, 15, 0, 0))
-                .build();
-
-        transportasiActivity = Activity.builder()
-                .id("ACT-003")
-                .activityName("Bus Rental")
-                .activityType("Transportasi")
-                .price(300000L)
-                .startDate(LocalDateTime.of(2024, 6, 1, 0, 0))
-                .endDate(LocalDateTime.of(2024, 6, 2, 0, 0))
-                .build();
-
-        konsumsiActivity = Activity.builder()
-                .id("ACT-004")
-                .activityName("Catering")
-                .activityType("Konsumsi")
-                .price(200000L)
-                .startDate(LocalDateTime.of(2024, 7, 1, 0, 0))
-                .endDate(LocalDateTime.of(2024, 7, 3, 0, 0))
-                .build();
-    }
-
-    // ============================================
-    // Tests for getPotentialRevenue - No Filter
-    // ============================================
-
-    @Test
-    void testGetPotentialRevenue_NoFilter_MultipleActivityTypes() {
-        // Arrange
-        OrderedQuantity oq1 = createOrderedQuantity(akomodasiActivity1, 10, 500000L);
-        OrderedQuantity oq2 = createOrderedQuantity(akomodasiActivity2, 5, 800000L);
-        OrderedQuantity oq3 = createOrderedQuantity(transportasiActivity, 8, 300000L);
-        OrderedQuantity oq4 = createOrderedQuantity(konsumsiActivity, 12, 200000L);
-
-        when(orderedQuantityDb.findAll()).thenReturn(Arrays.asList(oq1, oq2, oq3, oq4));
-
-        // Act
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(null, null);
-
-        // Assert
-        assertNotNull(result);
-        assertNull(result.getYear());
-        assertNull(result.getMonth());
-        
-        // Total revenue: (500000*10) + (800000*5) + (300000*8) + (200000*12) = 5000000 + 4000000 + 2400000 + 2400000 = 13800000
-        assertEquals(13800000L, result.getTotalRevenue());
-        
-        List<RevenueByActivityTypeResponseDTO> revenueList = result.getRevenueByActivityType();
-        assertEquals(3, revenueList.size());
-        
-        // Check sorting (descending by revenue)
-        assertEquals("Akomodasi", revenueList.get(0).getActivityType());
-        assertEquals(9000000L, revenueList.get(0).getTotalRevenue()); // 5000000 + 4000000
-        
-        assertEquals("Konsumsi", revenueList.get(1).getActivityType());
-        assertEquals(2400000L, revenueList.get(1).getTotalRevenue());
-        
-        assertEquals("Transportasi", revenueList.get(2).getActivityType());
-        assertEquals(2400000L, revenueList.get(2).getTotalRevenue());
-    }
-
-    @Test
-    void testGetPotentialRevenue_NoFilter_SingleActivityType() {
-        // Arrange
-        OrderedQuantity oq1 = createOrderedQuantity(akomodasiActivity1, 10, 500000L);
-        OrderedQuantity oq2 = createOrderedQuantity(akomodasiActivity2, 5, 800000L);
-
-        when(orderedQuantityDb.findAll()).thenReturn(Arrays.asList(oq1, oq2));
-
-        // Act
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(null, null);
-
-        // Assert
-        assertNotNull(result);
-        assertEquals(9000000L, result.getTotalRevenue());
-        
-        List<RevenueByActivityTypeResponseDTO> revenueList = result.getRevenueByActivityType();
-        assertEquals(1, revenueList.size());
-        assertEquals("Akomodasi", revenueList.get(0).getActivityType());
-        assertEquals(9000000L, revenueList.get(0).getTotalRevenue());
-    }
-
-    @Test
-    void testGetPotentialRevenue_NoFilter_EmptyData() {
-        // Arrange
-        when(orderedQuantityDb.findAll()).thenReturn(Collections.emptyList());
-
-        // Act
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(null, null);
-
-        // Assert
-        assertNotNull(result);
-        assertEquals(0L, result.getTotalRevenue());
-        assertTrue(result.getRevenueByActivityType().isEmpty());
-    }
-
-    @Test
-    void testGetPotentialRevenue_NoFilter_FiltersDeletedItems() {
-        // Arrange
-        OrderedQuantity oq1 = createOrderedQuantity(akomodasiActivity1, 10, 500000L);
-        OrderedQuantity oq2 = createOrderedQuantity(akomodasiActivity2, 5, 800000L);
-        oq2.setDeleted(true); // This should be filtered out
-
-        when(orderedQuantityDb.findAll()).thenReturn(Arrays.asList(oq1, oq2));
-
-        // Act
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(null, null);
-
-        // Assert
-        assertNotNull(result);
-        assertEquals(5000000L, result.getTotalRevenue()); // Only oq1 counted
-        
-        List<RevenueByActivityTypeResponseDTO> revenueList = result.getRevenueByActivityType();
-        assertEquals(1, revenueList.size());
-        assertEquals(5000000L, revenueList.get(0).getTotalRevenue());
-    }
-
-    @Test
-    void testGetPotentialRevenue_NoFilter_AllDeleted() {
-        // Arrange
-        OrderedQuantity oq1 = createOrderedQuantity(akomodasiActivity1, 10, 500000L);
-        oq1.setDeleted(true);
-        OrderedQuantity oq2 = createOrderedQuantity(transportasiActivity, 5, 300000L);
-        oq2.setDeleted(true);
-
-        when(orderedQuantityDb.findAll()).thenReturn(Arrays.asList(oq1, oq2));
-
-        // Act
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(null, null);
-
-        // Assert
-        assertNotNull(result);
-        assertEquals(0L, result.getTotalRevenue());
-        assertTrue(result.getRevenueByActivityType().isEmpty());
-    }
-
-    // ============================================
-    // Tests for getPotentialRevenue - Year Filter Only
-    // ============================================
-
-    @Test
-    void testGetPotentialRevenue_YearFilter_MatchingYear() {
-        // Arrange
-        OrderedQuantity oq1 = createOrderedQuantity(akomodasiActivity1, 10, 500000L);
-        OrderedQuantity oq2 = createOrderedQuantity(konsumsiActivity, 5, 200000L);
-
-        when(orderedQuantityDb.findAll()).thenReturn(Arrays.asList(oq1, oq2));
-
-        // Act
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2024, null);
-
-        // Assert
-        assertNotNull(result);
-        assertEquals(2024, result.getYear());
-        assertNull(result.getMonth());
-        assertEquals(6000000L, result.getTotalRevenue()); // Both in 2024
-        assertEquals(2, result.getRevenueByActivityType().size());
-    }
-
-    @Test
-    void testGetPotentialRevenue_YearFilter_NoMatch() {
-        // Arrange
-        OrderedQuantity oq1 = createOrderedQuantity(akomodasiActivity1, 10, 500000L); // 2024
-
-        when(orderedQuantityDb.findAll()).thenReturn(Collections.singletonList(oq1));
-
-        // Act
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2025, null);
-
-        // Assert
-        assertNotNull(result);
-        assertEquals(2025, result.getYear());
-        assertEquals(0L, result.getTotalRevenue()); // No activities in 2025
-        assertTrue(result.getRevenueByActivityType().isEmpty());
-    }
-
-    @Test
-    void testGetPotentialRevenue_YearFilter_SpansMultipleYears() {
-        // Arrange - Activity that spans from 2024 to 2025
-        Activity spanningActivity = Activity.builder()
-                .id("ACT-SPAN")
-                .activityName("Long Stay")
-                .activityType("Akomodasi")
+                .planName("Fulfilled Plan")
+                .status("Fulfilled")
+                .activityType("Flight")
                 .price(1000000L)
-                .startDate(LocalDateTime.of(2024, 12, 20, 0, 0))
-                .endDate(LocalDateTime.of(2025, 1, 10, 0, 0))
+                .startDate(LocalDateTime.of(2024, 1, 1, 10, 0))
+                .endDate(LocalDateTime.of(2024, 1, 10, 10, 0))
+                .startLocation("Jakarta")
+                .endLocation("Bali")
                 .build();
 
-        OrderedQuantity oq1 = createOrderedQuantity(spanningActivity, 5, 1000000L);
-
-        when(orderedQuantityDb.findAll()).thenReturn(Collections.singletonList(oq1));
-
-        // Act - Filter by 2024
-        StatisticsResponseDTO result2024 = statisticsService.getPotentialRevenue(2024, null);
-
-        // Assert
-        assertEquals(5000000L, result2024.getTotalRevenue()); // Should be included in 2024
-
-        // Act - Filter by 2025
-        StatisticsResponseDTO result2025 = statisticsService.getPotentialRevenue(2025, null);
-
-        // Assert
-        assertEquals(5000000L, result2025.getTotalRevenue()); // Should be included in 2025 too
-    }
-
-    @Test
-    void testGetPotentialRevenue_YearFilter_BeforeActivityYear() {
-        // Arrange
-        OrderedQuantity oq1 = createOrderedQuantity(akomodasiActivity1, 10, 500000L); // June 2024
-
-        when(orderedQuantityDb.findAll()).thenReturn(Collections.singletonList(oq1));
-
-        // Act
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2023, null);
-
-        // Assert
-        assertEquals(0L, result.getTotalRevenue()); // 2023 is before 2024
-    }
-
-    @Test
-    void testGetPotentialRevenue_YearFilter_AfterActivityYear() {
-        // Arrange
-        OrderedQuantity oq1 = createOrderedQuantity(akomodasiActivity1, 10, 500000L); // June 2024
-
-        when(orderedQuantityDb.findAll()).thenReturn(Collections.singletonList(oq1));
-
-        // Act
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2025, null);
-
-        // Assert
-        assertEquals(0L, result.getTotalRevenue()); // 2025 is after 2024
-    }
-
-    // ============================================
-    // Tests for getPotentialRevenue - Year+Month Filter
-    // ============================================
-
-    @Test
-    void testGetPotentialRevenue_YearMonthFilter_ExactMatch() {
-        // Arrange
-        OrderedQuantity oq1 = createOrderedQuantity(akomodasiActivity1, 10, 500000L); // June 2024
-        OrderedQuantity oq2 = createOrderedQuantity(konsumsiActivity, 5, 200000L); // July 2024
-
-        when(orderedQuantityDb.findAll()).thenReturn(Arrays.asList(oq1, oq2));
-
-        // Act - Filter by June 2024
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2024, 6);
-
-        // Assert
-        assertNotNull(result);
-        assertEquals(2024, result.getYear());
-        assertEquals(6, result.getMonth());
-        assertEquals(5000000L, result.getTotalRevenue()); // Only June activity
-        assertEquals(1, result.getRevenueByActivityType().size());
-        assertEquals("Akomodasi", result.getRevenueByActivityType().get(0).getActivityType());
-    }
-
-    @Test
-    void testGetPotentialRevenue_YearMonthFilter_MultipleInSameMonth() {
-        // Arrange
-        OrderedQuantity oq1 = createOrderedQuantity(akomodasiActivity1, 10, 500000L); // June 1-5, 2024
-        OrderedQuantity oq2 = createOrderedQuantity(akomodasiActivity2, 5, 800000L); // June 10-15, 2024
-
-        when(orderedQuantityDb.findAll()).thenReturn(Arrays.asList(oq1, oq2));
-
-        // Act - Filter by June 2024
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2024, 6);
-
-        // Assert
-        assertEquals(9000000L, result.getTotalRevenue()); // Both counted
-        assertEquals(1, result.getRevenueByActivityType().size());
-    }
-
-    @Test
-    void testGetPotentialRevenue_YearMonthFilter_NoMatch() {
-        // Arrange
-        OrderedQuantity oq1 = createOrderedQuantity(akomodasiActivity1, 10, 500000L); // June 2024
-
-        when(orderedQuantityDb.findAll()).thenReturn(Collections.singletonList(oq1));
-
-        // Act - Filter by August 2024
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2024, 8);
-
-        // Assert
-        assertEquals(0L, result.getTotalRevenue());
-        assertTrue(result.getRevenueByActivityType().isEmpty());
-    }
-
-    @Test
-    void testGetPotentialRevenue_YearMonthFilter_SpansMultipleMonths() {
-        // Arrange - Activity that spans June to July
-        Activity spanningActivity = Activity.builder()
-                .id("ACT-SPAN")
-                .activityName("Long Tour")
-                .activityType("Transportasi")
-                .price(1000000L)
-                .startDate(LocalDateTime.of(2024, 6, 25, 0, 0))
-                .endDate(LocalDateTime.of(2024, 7, 5, 0, 0))
-                .build();
-
-        OrderedQuantity oq1 = createOrderedQuantity(spanningActivity, 5, 1000000L);
-
-        when(orderedQuantityDb.findAll()).thenReturn(Collections.singletonList(oq1));
-
-        // Act - Filter by June 2024
-        StatisticsResponseDTO resultJune = statisticsService.getPotentialRevenue(2024, 6);
-
-        // Assert
-        assertEquals(5000000L, resultJune.getTotalRevenue()); // Should be included in June
-
-        // Act - Filter by July 2024
-        StatisticsResponseDTO resultJuly = statisticsService.getPotentialRevenue(2024, 7);
-
-        // Assert
-        assertEquals(5000000L, resultJuly.getTotalRevenue()); // Should be included in July too
-    }
-
-    @Test
-    void testGetPotentialRevenue_YearMonthFilter_BeforeActivityMonth() {
-        // Arrange
-        OrderedQuantity oq1 = createOrderedQuantity(akomodasiActivity1, 10, 500000L); // June 2024
-
-        when(orderedQuantityDb.findAll()).thenReturn(Collections.singletonList(oq1));
-
-        // Act - Filter by May 2024
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2024, 5);
-
-        // Assert
-        assertEquals(0L, result.getTotalRevenue());
-    }
-
-    @Test
-    void testGetPotentialRevenue_YearMonthFilter_AfterActivityMonth() {
-        // Arrange
-        OrderedQuantity oq1 = createOrderedQuantity(akomodasiActivity1, 10, 500000L); // June 2024
-
-        when(orderedQuantityDb.findAll()).thenReturn(Collections.singletonList(oq1));
-
-        // Act - Filter by July 2024
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2024, 7);
-
-        // Assert
-        assertEquals(0L, result.getTotalRevenue());
-    }
-
-    @Test
-    void testGetPotentialRevenue_YearMonthFilter_WrongYear() {
-        // Arrange
-        OrderedQuantity oq1 = createOrderedQuantity(akomodasiActivity1, 10, 500000L); // June 2024
-
-        when(orderedQuantityDb.findAll()).thenReturn(Collections.singletonList(oq1));
-
-        // Act - Filter by June 2025
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2025, 6);
-
-        // Assert
-        assertEquals(0L, result.getTotalRevenue());
-    }
-
-    // ============================================
-    // Tests for Sorting and Grouping
-    // ============================================
-
-    @Test
-    void testGetPotentialRevenue_SortsByRevenueDescending() {
-        // Arrange - Create activities with different revenues
-        OrderedQuantity oq1 = createOrderedQuantity(akomodasiActivity1, 5, 500000L); // 2500000
-        OrderedQuantity oq2 = createOrderedQuantity(transportasiActivity, 20, 300000L); // 6000000 (highest)
-        OrderedQuantity oq3 = createOrderedQuantity(konsumsiActivity, 10, 200000L); // 2000000
-
-        when(orderedQuantityDb.findAll()).thenReturn(Arrays.asList(oq1, oq2, oq3));
-
-        // Act
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(null, null);
-
-        // Assert
-        List<RevenueByActivityTypeResponseDTO> revenueList = result.getRevenueByActivityType();
-        assertEquals(3, revenueList.size());
-        
-        // Check descending order
-        assertEquals("Transportasi", revenueList.get(0).getActivityType());
-        assertEquals(6000000L, revenueList.get(0).getTotalRevenue());
-        
-        assertEquals("Akomodasi", revenueList.get(1).getActivityType());
-        assertEquals(2500000L, revenueList.get(1).getTotalRevenue());
-        
-        assertEquals("Konsumsi", revenueList.get(2).getActivityType());
-        assertEquals(2000000L, revenueList.get(2).getTotalRevenue());
-    }
-
-    @Test
-    void testGetPotentialRevenue_GroupsSameActivityType() {
-        // Arrange - Multiple activities of same type
-        OrderedQuantity oq1 = createOrderedQuantity(akomodasiActivity1, 10, 500000L); // 5000000
-        OrderedQuantity oq2 = createOrderedQuantity(akomodasiActivity2, 5, 800000L);  // 4000000
-        
-        Activity akomodasi3 = Activity.builder()
-                .id("ACT-005")
-                .activityName("Resort")
-                .activityType("Akomodasi")
-                .price(1000000L)
-                .startDate(LocalDateTime.of(2024, 6, 20, 0, 0))
-                .endDate(LocalDateTime.of(2024, 6, 25, 0, 0))
-                .build();
-        OrderedQuantity oq3 = createOrderedQuantity(akomodasi3, 3, 1000000L); // 3000000
-
-        when(orderedQuantityDb.findAll()).thenReturn(Arrays.asList(oq1, oq2, oq3));
-
-        // Act
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(null, null);
-
-        // Assert
-        assertEquals(12000000L, result.getTotalRevenue()); // 5000000 + 4000000 + 3000000
-        
-        List<RevenueByActivityTypeResponseDTO> revenueList = result.getRevenueByActivityType();
-        assertEquals(1, revenueList.size()); // All grouped under "Akomodasi"
-        assertEquals("Akomodasi", revenueList.get(0).getActivityType());
-        assertEquals(12000000L, revenueList.get(0).getTotalRevenue());
-    }
-
-    @Test
-    void testGetPotentialRevenue_SortsEqualRevenuesConsistently() {
-        // Arrange - Two activity types with equal revenue
-        OrderedQuantity oq1 = createOrderedQuantity(transportasiActivity, 10, 300000L); // 3000000
-        OrderedQuantity oq2 = createOrderedQuantity(konsumsiActivity, 15, 200000L); // 3000000
-
-        when(orderedQuantityDb.findAll()).thenReturn(Arrays.asList(oq1, oq2));
-
-        // Act
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(null, null);
-
-        // Assert
-        assertEquals(6000000L, result.getTotalRevenue());
-        List<RevenueByActivityTypeResponseDTO> revenueList = result.getRevenueByActivityType();
-        assertEquals(2, revenueList.size());
-        
-        // Both should have same revenue
-        assertEquals(3000000L, revenueList.get(0).getTotalRevenue());
-        assertEquals(3000000L, revenueList.get(1).getTotalRevenue());
-    }
-
-    // ============================================
-    // Tests for Edge Cases and Calculations
-    // ============================================
-
-    @Test
-    void testGetPotentialRevenue_ZeroOrderedQuota() {
-        // Arrange
-        OrderedQuantity oq1 = createOrderedQuantity(akomodasiActivity1, 0, 500000L); // 0 revenue
-
-        when(orderedQuantityDb.findAll()).thenReturn(Collections.singletonList(oq1));
-
-        // Act
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(null, null);
-
-        // Assert
-        assertEquals(0L, result.getTotalRevenue());
-        
-        // Should still appear in list but with 0 revenue
-        List<RevenueByActivityTypeResponseDTO> revenueList = result.getRevenueByActivityType();
-        assertEquals(1, revenueList.size());
-        assertEquals("Akomodasi", revenueList.get(0).getActivityType());
-        assertEquals(0L, revenueList.get(0).getTotalRevenue());
-    }
-
-    @Test
-    void testGetPotentialRevenue_ZeroPrice() {
-        // Arrange
-        OrderedQuantity oq1 = createOrderedQuantity(akomodasiActivity1, 10, 0L); // 0 revenue
-
-        when(orderedQuantityDb.findAll()).thenReturn(Collections.singletonList(oq1));
-
-        // Act
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(null, null);
-
-        // Assert
-        assertEquals(0L, result.getTotalRevenue());
-    }
-
-    @Test
-    void testGetPotentialRevenue_LargeNumbers() {
-        // Arrange
-        OrderedQuantity oq1 = createOrderedQuantity(akomodasiActivity1, 1000, 10000000L); // 10 billion
-
-        when(orderedQuantityDb.findAll()).thenReturn(Collections.singletonList(oq1));
-
-        // Act
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(null, null);
-
-        // Assert
-        assertEquals(10000000000L, result.getTotalRevenue());
-    }
-
-    @Test
-    void testGetPotentialRevenue_MonthBoundaries_StartOfMonth() {
-        // Arrange - Activity starts on first day of month
-        Activity activity = Activity.builder()
-                .id("ACT-BOUNDARY")
-                .activityName("Month Start")
-                .activityType("Akomodasi")
-                .price(500000L)
-                .startDate(LocalDateTime.of(2024, 6, 1, 0, 0))
-                .endDate(LocalDateTime.of(2024, 6, 2, 0, 0))
-                .build();
-
-        OrderedQuantity oq1 = createOrderedQuantity(activity, 5, 500000L);
-
-        when(orderedQuantityDb.findAll()).thenReturn(Collections.singletonList(oq1));
-
-        // Act
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2024, 6);
-
-        // Assert
-        assertEquals(2500000L, result.getTotalRevenue());
-    }
-
-    @Test
-    void testGetPotentialRevenue_MonthBoundaries_EndOfMonth() {
-        // Arrange - Activity ends on last day of month
-        Activity activity = Activity.builder()
-                .id("ACT-BOUNDARY")
-                .activityName("Month End")
-                .activityType("Akomodasi")
-                .price(500000L)
-                .startDate(LocalDateTime.of(2024, 6, 29, 0, 0))
-                .endDate(LocalDateTime.of(2024, 6, 30, 23, 59))
-                .build();
-
-        OrderedQuantity oq1 = createOrderedQuantity(activity, 5, 500000L);
-
-        when(orderedQuantityDb.findAll()).thenReturn(Collections.singletonList(oq1));
-
-        // Act
-        StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2024, 6);
-
-        // Assert
-        assertEquals(2500000L, result.getTotalRevenue());
-    }
-
-    @Test
-    void testGetPotentialRevenue_ComplexScenario() {
-        // Arrange - Complex real-world scenario
-        // June 2024: 2 Akomodasi, 1 Transportasi
-        // July 2024: 1 Konsumsi
-        // 1 Spanning June-July: Akomodasi
-        // 1 Deleted: Transportasi
-        
-        OrderedQuantity oq1 = createOrderedQuantity(akomodasiActivity1, 10, 500000L); // June, 5000000
-        OrderedQuantity oq2 = createOrderedQuantity(akomodasiActivity2, 5, 800000L); // June, 4000000
-        OrderedQuantity oq3 = createOrderedQuantity(transportasiActivity, 8, 300000L); // June, 2400000
-        OrderedQuantity oq4 = createOrderedQuantity(konsumsiActivity, 12, 200000L); // July, 2400000
-        
-        Activity spanningActivity = Activity.builder()
-                .id("ACT-SPAN")
-                .activityName("Long Stay")
-                .activityType("Akomodasi")
-                .price(1000000L)
-                .startDate(LocalDateTime.of(2024, 6, 28, 0, 0))
-                .endDate(LocalDateTime.of(2024, 7, 2, 0, 0))
-                .build();
-        OrderedQuantity oq5 = createOrderedQuantity(spanningActivity, 3, 1000000L); // June-July, 3000000
-        
-        Activity deletedActivity = Activity.builder()
-                .id("ACT-DEL")
-                .activityName("Deleted")
-                .activityType("Transportasi")
-                .price(500000L)
-                .startDate(LocalDateTime.of(2024, 6, 1, 0, 0))
-                .endDate(LocalDateTime.of(2024, 6, 2, 0, 0))
-                .build();
-        OrderedQuantity oq6 = createOrderedQuantity(deletedActivity, 10, 500000L);
-        oq6.setDeleted(true); // Should be filtered out
-
-        when(orderedQuantityDb.findAll()).thenReturn(Arrays.asList(oq1, oq2, oq3, oq4, oq5, oq6));
-
-        // Act & Assert - No filter
-        StatisticsResponseDTO resultAll = statisticsService.getPotentialRevenue(null, null);
-        assertEquals(16800000L, resultAll.getTotalRevenue()); // All except deleted
-        assertEquals(3, resultAll.getRevenueByActivityType().size());
-
-        // Act & Assert - June 2024
-        StatisticsResponseDTO resultJune = statisticsService.getPotentialRevenue(2024, 6);
-        assertEquals(14400000L, resultJune.getTotalRevenue()); // oq1+oq2+oq3+oq5, excluding oq4(July) and oq6(deleted)
-        assertEquals(2, resultJune.getRevenueByActivityType().size());
-        
-        // Act & Assert - July 2024
-        StatisticsResponseDTO resultJuly = statisticsService.getPotentialRevenue(2024, 7);
-        assertEquals(5400000L, resultJuly.getTotalRevenue()); // oq4+oq5
-        assertEquals(2, resultJuly.getRevenueByActivityType().size());
-    }
-
-    // ============================================
-    // Helper Methods
-    // ============================================
-
-    private OrderedQuantity createOrderedQuantity(Activity activity, int orderedQuota, Long price) {
-        return OrderedQuantity.builder()
+        pendingPlan = Plan.builder()
                 .id(UUID.randomUUID())
-                .plan(testPlan)
-                .activity(activity)
-                .orderedQuota(orderedQuota)
-                .price(price)
-                .startDate(activity.getStartDate())
-                .endDate(activity.getEndDate())
+                .planName("Pending Plan")
+                .status("Pending")
+                .activityType("Flight")
+                .price(500000L)
+                .startDate(LocalDateTime.of(2024, 2, 1, 10, 0))
+                .endDate(LocalDateTime.of(2024, 2, 10, 10, 0))
+                .startLocation("Jakarta")
+                .endLocation("Surabaya")
+                .build();
+
+        // Setup Activity entities
+        flightActivity = Activity.builder()
+                .id("FLIGHT-001")
+                .activityName("Garuda Indonesia")
+                .activityItem("Flight Ticket")
+                .capacity(100)
+                .price(2000000L)
+                .activityType("Flight")
+                .startDate(LocalDateTime.of(2024, 1, 5, 8, 0))
+                .endDate(LocalDateTime.of(2024, 1, 5, 10, 0))
+                .startLocation("Jakarta")
+                .endLocation("Bali")
+                .createdBy(UUID.randomUUID())
+                .isDeleted(false)
+                .build();
+
+        accommodationActivity = Activity.builder()
+                .id("ACCOM-001")
+                .activityName("Grand Hotel")
+                .activityItem("Room")
+                .capacity(50)
+                .price(1500000L)
+                .activityType("Accommodation")
+                .startDate(LocalDateTime.of(2024, 1, 5, 14, 0))
+                .endDate(LocalDateTime.of(2024, 1, 7, 12, 0))
+                .startLocation("Bali")
+                .endLocation("Bali")
+                .createdBy(UUID.randomUUID())
+                .isDeleted(false)
+                .build();
+
+        vehicleRentalActivity = Activity.builder()
+                .id("VEHICLE-001")
+                .activityName("Toyota Avanza")
+                .activityItem("Car Rental")
+                .capacity(20)
+                .price(500000L)
+                .activityType("Vehicle Rental")
+                .startDate(LocalDateTime.of(2024, 2, 1, 9, 0))
+                .endDate(LocalDateTime.of(2024, 2, 5, 9, 0))
+                .startLocation("Jakarta")
+                .endLocation("Bandung")
+                .createdBy(UUID.randomUUID())
+                .isDeleted(false)
+                .build();
+
+        // Setup OrderedQuantity entities
+        orderedQuantity1 = OrderedQuantity.builder()
+                .id(UUID.randomUUID())
+                .plan(fulfilledPlan)
+                .activity(flightActivity)
+                .orderedQuota(2)
+                .quota(100)
+                .price(2000000L)
+                .startDate(LocalDateTime.of(2024, 1, 5, 8, 0))
+                .endDate(LocalDateTime.of(2024, 1, 5, 10, 0))
+                .deleted(false)
+                .build();
+
+        orderedQuantity2 = OrderedQuantity.builder()
+                .id(UUID.randomUUID())
+                .plan(fulfilledPlan)
+                .activity(accommodationActivity)
+                .orderedQuota(1)
+                .quota(50)
+                .price(1500000L)
+                .startDate(LocalDateTime.of(2024, 1, 5, 14, 0))
+                .endDate(LocalDateTime.of(2024, 1, 7, 12, 0))
+                .deleted(false)
+                .build();
+
+        orderedQuantity3 = OrderedQuantity.builder()
+                .id(UUID.randomUUID())
+                .plan(fulfilledPlan)
+                .activity(vehicleRentalActivity)
+                .orderedQuota(1)
+                .quota(20)
+                .price(500000L)
+                .startDate(LocalDateTime.of(2024, 2, 1, 9, 0))
+                .endDate(LocalDateTime.of(2024, 2, 5, 9, 0))
+                .deleted(false)
+                .build();
+
+        // Deleted OrderedQuantity
+        orderedQuantity4 = OrderedQuantity.builder()
+                .id(UUID.randomUUID())
+                .plan(fulfilledPlan)
+                .activity(flightActivity)
+                .orderedQuota(3)
+                .quota(100)
+                .price(2000000L)
+                .startDate(LocalDateTime.of(2024, 3, 1, 8, 0))
+                .endDate(LocalDateTime.of(2024, 3, 1, 10, 0))
+                .deleted(true) // Soft deleted
+                .build();
+
+        // OrderedQuantity with Pending plan
+        orderedQuantity5 = OrderedQuantity.builder()
+                .id(UUID.randomUUID())
+                .plan(pendingPlan)
+                .activity(flightActivity)
+                .orderedQuota(1)
+                .quota(100)
+                .price(2000000L)
+                .startDate(LocalDateTime.of(2024, 4, 1, 8, 0))
+                .endDate(LocalDateTime.of(2024, 4, 1, 10, 0))
                 .deleted(false)
                 .build();
     }
+
+    @Nested
+    @DisplayName("getPotentialRevenue Tests")
+    class GetPotentialRevenueTests {
+
+        @Test
+        @DisplayName("Should throw IllegalArgumentException when year is null")
+        void testGetPotentialRevenueWithNullYear() {
+            // Act & Assert
+            IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () ->
+                    statisticsService.getPotentialRevenue(null, null));
+            assertEquals("Year parameter is required", exception.getMessage());
+        }
+
+        @Test
+        @DisplayName("Should return yearly revenue with all activity types when month is not provided")
+        void testGetPotentialRevenueWithYearOnly() {
+            // Arrange
+            List<OrderedQuantity> orderedQuantities = List.of(orderedQuantity1, orderedQuantity2, orderedQuantity3);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act
+            StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2024, null);
+
+            // Assert
+            assertNotNull(result);
+            assertEquals(2024, result.getYear());
+            assertNull(result.getMonth());
+            assertEquals(3, result.getRevenueByActivityType().size());
+            
+            // Flight: 2 * 2000000 = 4000000
+            // Accommodation: 1 * 1500000 = 1500000
+            // Vehicle Rental: 1 * 500000 = 500000
+            // Total: 6000000
+            assertEquals(6000000L, result.getTotalRevenue());
+
+            // Verify sorted by revenue (descending)
+            List<RevenueByActivityTypeResponseDTO> revenueList = result.getRevenueByActivityType();
+            assertTrue(revenueList.get(0).getTotalRevenue() >= revenueList.get(1).getTotalRevenue());
+            assertTrue(revenueList.get(1).getTotalRevenue() >= revenueList.get(2).getTotalRevenue());
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should return monthly revenue with activity type breakdown when month is provided")
+        void testGetPotentialRevenueWithYearAndMonth() {
+            // Arrange
+            List<OrderedQuantity> orderedQuantities = List.of(orderedQuantity1, orderedQuantity2, orderedQuantity3);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act - January 2024
+            StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2024, 1);
+
+            // Assert
+            assertNotNull(result);
+            assertEquals(2024, result.getYear());
+            assertEquals(1, result.getMonth());
+            assertEquals(3, result.getRevenueByActivityType().size());
+            
+            // January has orderedQuantity1 (Flight) and orderedQuantity2 (Accommodation)
+            // Flight: 2 * 2000000 = 4000000
+            // Accommodation: 1 * 1500000 = 1500000
+            // Vehicle Rental: 0 (not in January)
+            // Total: 5500000
+            assertEquals(5500000L, result.getTotalRevenue());
+
+            // Verify all activity types present
+            assertTrue(result.getRevenueByActivityType().stream()
+                    .anyMatch(r -> "Flight".equals(r.getActivityType())));
+            assertTrue(result.getRevenueByActivityType().stream()
+                    .anyMatch(r -> "Accommodation".equals(r.getActivityType())));
+            assertTrue(result.getRevenueByActivityType().stream()
+                    .anyMatch(r -> "Vehicle Rental".equals(r.getActivityType())));
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should exclude deleted OrderedQuantity from revenue calculation")
+        void testGetPotentialRevenueExcludesDeletedOrders() {
+            // Arrange - Include deleted order
+            List<OrderedQuantity> orderedQuantities = List.of(orderedQuantity1, orderedQuantity4);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act
+            StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2024, null);
+
+            // Assert
+            assertNotNull(result);
+            // Only orderedQuantity1 should be counted (orderedQuantity4 is deleted)
+            assertEquals(4000000L, result.getTotalRevenue()); // 2 * 2000000
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should exclude non-fulfilled plans from revenue calculation")
+        void testGetPotentialRevenueExcludesNonFulfilledPlans() {
+            // Arrange - Include order with Pending plan
+            List<OrderedQuantity> orderedQuantities = List.of(orderedQuantity1, orderedQuantity5);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act
+            StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2024, null);
+
+            // Assert
+            assertNotNull(result);
+            // Only orderedQuantity1 should be counted (orderedQuantity5 has Pending plan)
+            assertEquals(4000000L, result.getTotalRevenue()); // 2 * 2000000
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should return zero revenue when no orders match criteria")
+        void testGetPotentialRevenueWithNoMatchingOrders() {
+            // Arrange
+            List<OrderedQuantity> orderedQuantities = List.of(orderedQuantity1);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act - Query for year 2025 (no orders in 2025)
+            StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2025, null);
+
+            // Assert
+            assertNotNull(result);
+            assertEquals(2025, result.getYear());
+            assertNull(result.getMonth());
+            assertEquals(0L, result.getTotalRevenue());
+            assertEquals(3, result.getRevenueByActivityType().size()); // All 3 types with 0 revenue
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should return zero revenue for month with no orders")
+        void testGetPotentialRevenueWithNoOrdersInMonth() {
+            // Arrange
+            List<OrderedQuantity> orderedQuantities = List.of(orderedQuantity1);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act - Query for December 2024 (no orders in December)
+            StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2024, 12);
+
+            // Assert
+            assertNotNull(result);
+            assertEquals(2024, result.getYear());
+            assertEquals(12, result.getMonth());
+            assertEquals(0L, result.getTotalRevenue());
+            assertEquals(3, result.getRevenueByActivityType().size()); // All 3 types with 0 revenue
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should handle empty OrderedQuantity list")
+        void testGetPotentialRevenueWithEmptyList() {
+            // Arrange
+            when(orderedQuantityDb.findAll()).thenReturn(new ArrayList<>());
+
+            // Act
+            StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2024, null);
+
+            // Assert
+            assertNotNull(result);
+            assertEquals(2024, result.getYear());
+            assertEquals(0L, result.getTotalRevenue());
+            assertEquals(3, result.getRevenueByActivityType().size());
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should calculate revenue for specific month correctly")
+        void testGetPotentialRevenueForFebruary() {
+            // Arrange
+            List<OrderedQuantity> orderedQuantities = List.of(orderedQuantity1, orderedQuantity2, orderedQuantity3);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act - February 2024
+            StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2024, 2);
+
+            // Assert
+            assertNotNull(result);
+            assertEquals(2024, result.getYear());
+            assertEquals(2, result.getMonth());
+            
+            // February has only orderedQuantity3 (Vehicle Rental)
+            // Vehicle Rental: 1 * 500000 = 500000
+            assertEquals(500000L, result.getTotalRevenue());
+
+            // Check Vehicle Rental has non-zero revenue
+            assertTrue(result.getRevenueByActivityType().stream()
+                    .anyMatch(r -> "Vehicle Rental".equals(r.getActivityType()) && r.getTotalRevenue() == 500000L));
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should handle OrderedQuantity spanning multiple years")
+        void testGetPotentialRevenueWithMultiYearOrder() {
+            // Arrange
+            OrderedQuantity multiYearOrder = OrderedQuantity.builder()
+                    .id(UUID.randomUUID())
+                    .plan(fulfilledPlan)
+                    .activity(flightActivity)
+                    .orderedQuota(1)
+                    .quota(100)
+                    .price(3000000L)
+                    .startDate(LocalDateTime.of(2023, 12, 25, 8, 0))
+                    .endDate(LocalDateTime.of(2024, 1, 5, 10, 0))
+                    .deleted(false)
+                    .build();
+            
+            List<OrderedQuantity> orderedQuantities = List.of(multiYearOrder);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act - Query for 2024
+            StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2024, null);
+
+            // Assert
+            assertNotNull(result);
+            assertEquals(2024, result.getYear());
+            assertEquals(3000000L, result.getTotalRevenue()); // Order overlaps with 2024
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should handle OrderedQuantity spanning multiple months")
+        void testGetPotentialRevenueWithMultiMonthOrder() {
+            // Arrange
+            OrderedQuantity multiMonthOrder = OrderedQuantity.builder()
+                    .id(UUID.randomUUID())
+                    .plan(fulfilledPlan)
+                    .activity(accommodationActivity)
+                    .orderedQuota(2)
+                    .quota(50)
+                    .price(2500000L)
+                    .startDate(LocalDateTime.of(2024, 1, 28, 14, 0))
+                    .endDate(LocalDateTime.of(2024, 2, 3, 12, 0))
+                    .deleted(false)
+                    .build();
+            
+            List<OrderedQuantity> orderedQuantities = List.of(multiMonthOrder);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act - Query for January 2024
+            StatisticsResponseDTO result1 = statisticsService.getPotentialRevenue(2024, 1);
+            
+            // Act - Query for February 2024
+            StatisticsResponseDTO result2 = statisticsService.getPotentialRevenue(2024, 2);
+
+            // Assert - Should be included in both months
+            assertEquals(5000000L, result1.getTotalRevenue()); // 2 * 2500000
+            assertEquals(5000000L, result2.getTotalRevenue()); // 2 * 2500000
+
+            verify(orderedQuantityDb, times(2)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should ensure all three activity types are always present")
+        void testGetPotentialRevenueAlwaysHasAllActivityTypes() {
+            // Arrange - Only Flight activity
+            List<OrderedQuantity> orderedQuantities = List.of(orderedQuantity1);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act
+            StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2024, 1);
+
+            // Assert
+            assertNotNull(result);
+            assertEquals(3, result.getRevenueByActivityType().size());
+            
+            List<String> activityTypes = result.getRevenueByActivityType().stream()
+                    .map(RevenueByActivityTypeResponseDTO::getActivityType)
+                    .toList();
+            
+            assertTrue(activityTypes.contains("Flight"));
+            assertTrue(activityTypes.contains("Accommodation"));
+            assertTrue(activityTypes.contains("Vehicle Rental"));
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should sort revenue by activity type in descending order")
+        void testGetPotentialRevenueSortsDescending() {
+            // Arrange
+            List<OrderedQuantity> orderedQuantities = List.of(orderedQuantity1, orderedQuantity2, orderedQuantity3);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act
+            StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2024, null);
+
+            // Assert
+            List<RevenueByActivityTypeResponseDTO> revenueList = result.getRevenueByActivityType();
+            for (int i = 0; i < revenueList.size() - 1; i++) {
+                assertTrue(revenueList.get(i).getTotalRevenue() >= revenueList.get(i + 1).getTotalRevenue(),
+                        "Revenue should be sorted in descending order");
+            }
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should handle large revenue calculations")
+        void testGetPotentialRevenueWithLargeValues() {
+            // Arrange
+            OrderedQuantity largeOrder = OrderedQuantity.builder()
+                    .id(UUID.randomUUID())
+                    .plan(fulfilledPlan)
+                    .activity(flightActivity)
+                    .orderedQuota(100)
+                    .quota(100)
+                    .price(10000000L)
+                    .startDate(LocalDateTime.of(2024, 1, 1, 8, 0))
+                    .endDate(LocalDateTime.of(2024, 1, 31, 10, 0))
+                    .deleted(false)
+                    .build();
+            
+            List<OrderedQuantity> orderedQuantities = List.of(largeOrder);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act
+            StatisticsResponseDTO result = statisticsService.getPotentialRevenue(2024, 1);
+
+            // Assert
+            assertNotNull(result);
+            assertEquals(1000000000L, result.getTotalRevenue()); // 100 * 10000000
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+    }
+
+    @Nested
+    @DisplayName("getYearlyRevenue Tests")
+    class GetYearlyRevenueTests {
+
+        @Test
+        @DisplayName("Should return revenue breakdown for all 12 months")
+        void testGetYearlyRevenueWithOrders() {
+            // Arrange
+            List<OrderedQuantity> orderedQuantities = List.of(orderedQuantity1, orderedQuantity2, orderedQuantity3);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act
+            List<YearlyRevenueResponseDTO> result = statisticsService.getYearlyRevenue(2024);
+
+            // Assert
+            assertNotNull(result);
+            assertEquals(12, result.size());
+
+            // Check January revenue (orderedQuantity1 and orderedQuantity2)
+            YearlyRevenueResponseDTO januaryRevenue = result.get(0);
+            assertEquals(1, januaryRevenue.getMonth());
+            assertEquals(2024, januaryRevenue.getYear());
+            assertEquals(5500000L, januaryRevenue.getTotalRevenue()); // 4000000 + 1500000
+
+            // Check February revenue (orderedQuantity3)
+            YearlyRevenueResponseDTO februaryRevenue = result.get(1);
+            assertEquals(2, februaryRevenue.getMonth());
+            assertEquals(2024, februaryRevenue.getYear());
+            assertEquals(500000L, februaryRevenue.getTotalRevenue());
+
+            // Check months with no revenue
+            YearlyRevenueResponseDTO marchRevenue = result.get(2);
+            assertEquals(3, marchRevenue.getMonth());
+            assertEquals(0L, marchRevenue.getTotalRevenue());
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should return all months with zero revenue when no orders")
+        void testGetYearlyRevenueWithNoOrders() {
+            // Arrange
+            when(orderedQuantityDb.findAll()).thenReturn(new ArrayList<>());
+
+            // Act
+            List<YearlyRevenueResponseDTO> result = statisticsService.getYearlyRevenue(2024);
+
+            // Assert
+            assertNotNull(result);
+            assertEquals(12, result.size());
+
+            // All months should have zero revenue
+            for (int i = 0; i < 12; i++) {
+                assertEquals(i + 1, result.get(i).getMonth());
+                assertEquals(2024, result.get(i).getYear());
+                assertEquals(0L, result.get(i).getTotalRevenue());
+            }
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should exclude deleted OrderedQuantity from yearly revenue")
+        void testGetYearlyRevenueExcludesDeletedOrders() {
+            // Arrange
+            List<OrderedQuantity> orderedQuantities = List.of(orderedQuantity1, orderedQuantity4);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act
+            List<YearlyRevenueResponseDTO> result = statisticsService.getYearlyRevenue(2024);
+
+            // Assert
+            assertNotNull(result);
+            
+            // January should have orderedQuantity1 revenue
+            assertEquals(4000000L, result.get(0).getTotalRevenue());
+            
+            // March should have 0 (orderedQuantity4 is deleted)
+            assertEquals(0L, result.get(2).getTotalRevenue());
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should exclude non-fulfilled plans from yearly revenue")
+        void testGetYearlyRevenueExcludesNonFulfilledPlans() {
+            // Arrange
+            List<OrderedQuantity> orderedQuantities = List.of(orderedQuantity1, orderedQuantity5);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act
+            List<YearlyRevenueResponseDTO> result = statisticsService.getYearlyRevenue(2024);
+
+            // Assert
+            assertNotNull(result);
+            
+            // January should have orderedQuantity1 revenue
+            assertEquals(4000000L, result.get(0).getTotalRevenue());
+            
+            // April should have 0 (orderedQuantity5 has Pending plan)
+            assertEquals(0L, result.get(3).getTotalRevenue());
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should handle OrderedQuantity spanning multiple months in yearly revenue")
+        void testGetYearlyRevenueWithMultiMonthOrder() {
+            // Arrange
+            OrderedQuantity multiMonthOrder = OrderedQuantity.builder()
+                    .id(UUID.randomUUID())
+                    .plan(fulfilledPlan)
+                    .activity(accommodationActivity)
+                    .orderedQuota(2)
+                    .quota(50)
+                    .price(1000000L)
+                    .startDate(LocalDateTime.of(2024, 3, 28, 14, 0))
+                    .endDate(LocalDateTime.of(2024, 5, 3, 12, 0))
+                    .deleted(false)
+                    .build();
+            
+            List<OrderedQuantity> orderedQuantities = List.of(multiMonthOrder);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act
+            List<YearlyRevenueResponseDTO> result = statisticsService.getYearlyRevenue(2024);
+
+            // Assert
+            // March, April, and May should all have the revenue
+            assertEquals(2000000L, result.get(2).getTotalRevenue()); // March
+            assertEquals(2000000L, result.get(3).getTotalRevenue()); // April
+            assertEquals(2000000L, result.get(4).getTotalRevenue()); // May
+            
+            // Other months should be 0
+            assertEquals(0L, result.get(5).getTotalRevenue()); // June
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should handle year with no matching orders")
+        void testGetYearlyRevenueForYearWithNoOrders() {
+            // Arrange
+            List<OrderedQuantity> orderedQuantities = List.of(orderedQuantity1);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act - Query for 2025
+            List<YearlyRevenueResponseDTO> result = statisticsService.getYearlyRevenue(2025);
+
+            // Assert
+            assertNotNull(result);
+            assertEquals(12, result.size());
+            
+            // All months should have 0 revenue
+            for (YearlyRevenueResponseDTO monthData : result) {
+                assertEquals(2025, monthData.getYear());
+                assertEquals(0L, monthData.getTotalRevenue());
+            }
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should aggregate revenue correctly for months with multiple orders")
+        void testGetYearlyRevenueAggregatesMultipleOrders() {
+            // Arrange
+            OrderedQuantity anotherJanuaryOrder = OrderedQuantity.builder()
+                    .id(UUID.randomUUID())
+                    .plan(fulfilledPlan)
+                    .activity(vehicleRentalActivity)
+                    .orderedQuota(3)
+                    .quota(20)
+                    .price(600000L)
+                    .startDate(LocalDateTime.of(2024, 1, 15, 9, 0))
+                    .endDate(LocalDateTime.of(2024, 1, 20, 9, 0))
+                    .deleted(false)
+                    .build();
+            
+            List<OrderedQuantity> orderedQuantities = List.of(orderedQuantity1, orderedQuantity2, anotherJanuaryOrder);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act
+            List<YearlyRevenueResponseDTO> result = statisticsService.getYearlyRevenue(2024);
+
+            // Assert
+            // January should have all three orders
+            // orderedQuantity1: 2 * 2000000 = 4000000
+            // orderedQuantity2: 1 * 1500000 = 1500000
+            // anotherJanuaryOrder: 3 * 600000 = 1800000
+            // Total: 7300000
+            assertEquals(7300000L, result.get(0).getTotalRevenue());
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+
+    }
+
+    @Nested
+    @DisplayName("getMonthlyRevenue Tests")
+    class GetMonthlyRevenueTests {
+
+        @Test
+        @DisplayName("Should return monthly revenue with activity type breakdown")
+        void testGetMonthlyRevenueSuccess() {
+            // Arrange
+            List<OrderedQuantity> orderedQuantities = List.of(orderedQuantity1, orderedQuantity2, orderedQuantity3);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act
+            MonthlyRevenueResponseDTO result = statisticsService.getMonthlyRevenue(2024, 1);
+
+            // Assert
+            assertNotNull(result);
+            assertEquals(2024, result.getYear());
+            assertEquals(1, result.getMonth());
+            assertEquals(5500000L, result.getTotalRevenue()); // 4000000 + 1500000
+            assertEquals(3, result.getRevenueByActivityType().size());
+
+            // Verify breakdown
+            assertTrue(result.getRevenueByActivityType().stream()
+                    .anyMatch(r -> "Flight".equals(r.getActivityType()) && r.getTotalRevenue() == 4000000L));
+            assertTrue(result.getRevenueByActivityType().stream()
+                    .anyMatch(r -> "Accommodation".equals(r.getActivityType()) && r.getTotalRevenue() == 1500000L));
+            assertTrue(result.getRevenueByActivityType().stream()
+                    .anyMatch(r -> "Vehicle Rental".equals(r.getActivityType()) && r.getTotalRevenue() == 0L));
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should return zero revenue for month with no orders")
+        void testGetMonthlyRevenueWithNoOrders() {
+            // Arrange
+            List<OrderedQuantity> orderedQuantities = List.of(orderedQuantity1);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act - December has no orders
+            MonthlyRevenueResponseDTO result = statisticsService.getMonthlyRevenue(2024, 12);
+
+            // Assert
+            assertNotNull(result);
+            assertEquals(2024, result.getYear());
+            assertEquals(12, result.getMonth());
+            assertEquals(0L, result.getTotalRevenue());
+            assertEquals(3, result.getRevenueByActivityType().size());
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should exclude deleted OrderedQuantity from monthly revenue")
+        void testGetMonthlyRevenueExcludesDeletedOrders() {
+            // Arrange
+            List<OrderedQuantity> orderedQuantities = List.of(orderedQuantity1, orderedQuantity4);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act
+            MonthlyRevenueResponseDTO result = statisticsService.getMonthlyRevenue(2024, 3);
+
+            // Assert
+            assertNotNull(result);
+            assertEquals(0L, result.getTotalRevenue()); // orderedQuantity4 is deleted
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should exclude non-fulfilled plans from monthly revenue")
+        void testGetMonthlyRevenueExcludesNonFulfilledPlans() {
+            // Arrange
+            List<OrderedQuantity> orderedQuantities = List.of(orderedQuantity1, orderedQuantity5);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act
+            MonthlyRevenueResponseDTO result = statisticsService.getMonthlyRevenue(2024, 4);
+
+            // Assert
+            assertNotNull(result);
+            assertEquals(0L, result.getTotalRevenue()); // orderedQuantity5 has Pending plan
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should handle empty OrderedQuantity list")
+        void testGetMonthlyRevenueWithEmptyList() {
+            // Arrange
+            when(orderedQuantityDb.findAll()).thenReturn(new ArrayList<>());
+
+            // Act
+            MonthlyRevenueResponseDTO result = statisticsService.getMonthlyRevenue(2024, 6);
+
+            // Assert
+            assertNotNull(result);
+            assertEquals(0L, result.getTotalRevenue());
+            assertEquals(3, result.getRevenueByActivityType().size());
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should ensure all three activity types are always present")
+        void testGetMonthlyRevenueAlwaysHasAllActivityTypes() {
+            // Arrange
+            List<OrderedQuantity> orderedQuantities = List.of(orderedQuantity1);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act
+            MonthlyRevenueResponseDTO result = statisticsService.getMonthlyRevenue(2024, 1);
+
+            // Assert
+            assertEquals(3, result.getRevenueByActivityType().size());
+            
+            List<String> activityTypes = result.getRevenueByActivityType().stream()
+                    .map(RevenueByActivityTypeResponseDTO::getActivityType)
+                    .toList();
+            
+            assertTrue(activityTypes.contains("Flight"));
+            assertTrue(activityTypes.contains("Accommodation"));
+            assertTrue(activityTypes.contains("Vehicle Rental"));
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should sort revenue by activity type in descending order")
+        void testGetMonthlyRevenueSortsDescending() {
+            // Arrange
+            List<OrderedQuantity> orderedQuantities = List.of(orderedQuantity1, orderedQuantity2);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act
+            MonthlyRevenueResponseDTO result = statisticsService.getMonthlyRevenue(2024, 1);
+
+            // Assert
+            List<RevenueByActivityTypeResponseDTO> revenueList = result.getRevenueByActivityType();
+            for (int i = 0; i < revenueList.size() - 1; i++) {
+                assertTrue(revenueList.get(i).getTotalRevenue() >= revenueList.get(i + 1).getTotalRevenue(),
+                        "Revenue should be sorted in descending order");
+            }
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should handle OrderedQuantity spanning multiple months")
+        void testGetMonthlyRevenueWithMultiMonthOrder() {
+            // Arrange
+            OrderedQuantity multiMonthOrder = OrderedQuantity.builder()
+                    .id(UUID.randomUUID())
+                    .plan(fulfilledPlan)
+                    .activity(accommodationActivity)
+                    .orderedQuota(2)
+                    .quota(50)
+                    .price(2000000L)
+                    .startDate(LocalDateTime.of(2024, 6, 25, 14, 0))
+                    .endDate(LocalDateTime.of(2024, 8, 5, 12, 0))
+                    .deleted(false)
+                    .build();
+            
+            List<OrderedQuantity> orderedQuantities = List.of(multiMonthOrder);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act - Check June
+            MonthlyRevenueResponseDTO resultJune = statisticsService.getMonthlyRevenue(2024, 6);
+            
+            // Act - Check July
+            MonthlyRevenueResponseDTO resultJuly = statisticsService.getMonthlyRevenue(2024, 7);
+            
+            // Act - Check August
+            MonthlyRevenueResponseDTO resultAugust = statisticsService.getMonthlyRevenue(2024, 8);
+
+            // Assert - All three months should have the revenue
+            assertEquals(4000000L, resultJune.getTotalRevenue());
+            assertEquals(4000000L, resultJuly.getTotalRevenue());
+            assertEquals(4000000L, resultAugust.getTotalRevenue());
+
+            verify(orderedQuantityDb, times(3)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should aggregate revenue for multiple orders in same month")
+        void testGetMonthlyRevenueAggregatesMultipleOrders() {
+            // Arrange
+            OrderedQuantity anotherJanuaryOrder = OrderedQuantity.builder()
+                    .id(UUID.randomUUID())
+                    .plan(fulfilledPlan)
+                    .activity(flightActivity)
+                    .orderedQuota(1)
+                    .quota(100)
+                    .price(2500000L)
+                    .startDate(LocalDateTime.of(2024, 1, 20, 8, 0))
+                    .endDate(LocalDateTime.of(2024, 1, 20, 10, 0))
+                    .deleted(false)
+                    .build();
+            
+            List<OrderedQuantity> orderedQuantities = List.of(orderedQuantity1, orderedQuantity2, anotherJanuaryOrder);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act
+            MonthlyRevenueResponseDTO result = statisticsService.getMonthlyRevenue(2024, 1);
+
+            // Assert
+            // orderedQuantity1: 2 * 2000000 = 4000000 (Flight)
+            // orderedQuantity2: 1 * 1500000 = 1500000 (Accommodation)
+            // anotherJanuaryOrder: 1 * 2500000 = 2500000 (Flight)
+            // Total Flight: 6500000
+            // Total: 8000000
+            assertEquals(8000000L, result.getTotalRevenue());
+            
+            // Flight should have aggregated revenue
+            assertTrue(result.getRevenueByActivityType().stream()
+                    .anyMatch(r -> "Flight".equals(r.getActivityType()) && r.getTotalRevenue() == 6500000L));
+
+            verify(orderedQuantityDb, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("Should handle different months of the same year")
+        void testGetMonthlyRevenueForDifferentMonths() {
+            // Arrange
+            List<OrderedQuantity> orderedQuantities = List.of(orderedQuantity1, orderedQuantity3);
+            when(orderedQuantityDb.findAll()).thenReturn(orderedQuantities);
+
+            // Act
+            MonthlyRevenueResponseDTO januaryResult = statisticsService.getMonthlyRevenue(2024, 1);
+            MonthlyRevenueResponseDTO februaryResult = statisticsService.getMonthlyRevenue(2024, 2);
+
+            // Assert January
+            assertEquals(4000000L, januaryResult.getTotalRevenue());
+            
+            // Assert February
+            assertEquals(500000L, februaryResult.getTotalRevenue());
+
+            verify(orderedQuantityDb, times(2)).findAll();
+        }
+    }
 }
+    

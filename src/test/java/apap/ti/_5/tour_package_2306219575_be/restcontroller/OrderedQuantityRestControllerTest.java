@@ -6,6 +6,8 @@ import apap.ti._5.tour_package_2306219575_be.restdto.response.BaseResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.orderedquantity.OrderedQuantityResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restservice.OrderedQuantityRestService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -20,8 +22,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -33,285 +34,430 @@ class OrderedQuantityRestControllerTest {
     @InjectMocks
     private OrderedQuantityRestController orderedQuantityRestController;
 
-    private UUID testOrderedQuantityId;
-    private UUID testPlanId;
-    private String testActivityId;
-    private CreateOrderedQuantityRequestDTO createDTO;
-    private UpdateOrderedQuantityRequestDTO updateDTO;
-    private OrderedQuantityResponseDTO orderedQuantityResponseDTO;
+    private UUID orderedQuantityId;
+    private UUID planId;
+    private OrderedQuantityResponseDTO orderedQuantityResponse;
+    private CreateOrderedQuantityRequestDTO createRequest;
+    private UpdateOrderedQuantityRequestDTO updateRequest;
 
     @BeforeEach
     void setUp() {
-        testOrderedQuantityId = UUID.randomUUID();
-        testPlanId = UUID.randomUUID();
-        testActivityId ="koboy123";
+        orderedQuantityId = UUID.randomUUID();
+        planId = UUID.randomUUID();
 
-        // Setup CreateOrderedQuantityRequestDTO
-        createDTO = new CreateOrderedQuantityRequestDTO();
-        createDTO.setPlanId(testPlanId);
-        createDTO.setActivityId(testActivityId);
-        createDTO.setOrderedQuota(5);
-
-        // Setup UpdateOrderedQuantityRequestDTO
-        updateDTO = new UpdateOrderedQuantityRequestDTO();
-        updateDTO.setOrderedQuota(10);
-
-        // Setup OrderedQuantityResponseDTO
-        orderedQuantityResponseDTO = OrderedQuantityResponseDTO.builder()
-                .id(testOrderedQuantityId)
-                .activityId(testActivityId)
-                .activityName("Test Activity")
-                .startDate(LocalDateTime.of(2024, 1, 1, 10, 0))
-                .endDate(LocalDateTime.of(2024, 1, 1, 12, 0))
-                .price(100000L)
-                .quota(20)
+        orderedQuantityResponse = OrderedQuantityResponseDTO.builder()
+                .id(orderedQuantityId)
+                .activityName("Garuda Indonesia Flight")
+                .activityId("ACT-001")
+                .startDate(LocalDateTime.of(2024, 6, 1, 8, 0))
+                .endDate(LocalDateTime.of(2024, 6, 1, 10, 0))
+                .price(2000000L)
+                .quota(100)
                 .orderedQuota(5)
-                .total(500000L)
-                .deleted(false)
-                .build();
-    }
-
-    // ===== GET ORDERED ACTIVITIES BY PLAN TESTS =====
-    
-    @Test
-    void testGetOrderedActivitiesByPlan_Success() {
-        List<OrderedQuantityResponseDTO> orderedActivities = Arrays.asList(orderedQuantityResponseDTO);
-        when(orderedQuantityRestService.getOrderedActivitiesByPlan(testPlanId))
-                .thenReturn(orderedActivities);
-
-        ResponseEntity<BaseResponseDTO<List<OrderedQuantityResponseDTO>>> response = 
-                orderedQuantityRestController.getOrderedActivitiesByPlan(testPlanId);
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(200, response.getBody().getStatus());
-        assertEquals("Ordered activities retrieved successfully", response.getBody().getMessage());
-        assertEquals(1, response.getBody().getData().size());
-        assertNotNull(response.getBody().getTimestamp());
-
-        verify(orderedQuantityRestService, times(1)).getOrderedActivitiesByPlan(testPlanId);
-    }
-
-    @Test
-    void testGetOrderedActivitiesByPlan_RuntimeException() {
-        when(orderedQuantityRestService.getOrderedActivitiesByPlan(testPlanId))
-                .thenThrow(new RuntimeException("Database error"));
-
-        ResponseEntity<BaseResponseDTO<List<OrderedQuantityResponseDTO>>> response = 
-                orderedQuantityRestController.getOrderedActivitiesByPlan(testPlanId);
-
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(500, response.getBody().getStatus());
-        assertEquals("An error occurred while retrieving ordered activities", response.getBody().getMessage());
-        assertNull(response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
-
-        verify(orderedQuantityRestService, times(1)).getOrderedActivitiesByPlan(testPlanId);
-    }
-
-    // ===== ADD ORDERED QUANTITY TO PLAN TESTS =====
-    
-    @Test
-    void testAddOrderedQuantityToPlan_Success() {
-        when(orderedQuantityRestService.addOrderedQuantityToPlan(any(CreateOrderedQuantityRequestDTO.class)))
-                .thenReturn(orderedQuantityResponseDTO);
-
-        ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> response = 
-                orderedQuantityRestController.addOrderedQuantityToPlan(createDTO);
-
-        assertEquals(HttpStatus.CREATED, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(201, response.getBody().getStatus());
-        assertEquals("Activity added to plan successfully", response.getBody().getMessage());
-        assertEquals(orderedQuantityResponseDTO, response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
-
-        verify(orderedQuantityRestService, times(1))
-                .addOrderedQuantityToPlan(any(CreateOrderedQuantityRequestDTO.class));
-    }
-
-    @Test
-    void testAddOrderedQuantityToPlan_IllegalArgumentException() {
-        when(orderedQuantityRestService.addOrderedQuantityToPlan(any(CreateOrderedQuantityRequestDTO.class)))
-                .thenThrow(new IllegalArgumentException("Plan not found"));
-
-        ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> response = 
-                orderedQuantityRestController.addOrderedQuantityToPlan(createDTO);
-
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(400, response.getBody().getStatus());
-        assertEquals("Plan not found", response.getBody().getMessage());
-        assertNull(response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
-
-        verify(orderedQuantityRestService, times(1))
-                .addOrderedQuantityToPlan(any(CreateOrderedQuantityRequestDTO.class));
-    }
-
-    @Test
-    void testAddOrderedQuantityToPlan_RuntimeException() {
-        when(orderedQuantityRestService.addOrderedQuantityToPlan(any(CreateOrderedQuantityRequestDTO.class)))
-                .thenThrow(new RuntimeException("Database error"));
-
-        ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> response = 
-                orderedQuantityRestController.addOrderedQuantityToPlan(createDTO);
-
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(500, response.getBody().getStatus());
-        assertEquals("An error occurred while adding activity to plan", response.getBody().getMessage());
-        assertNull(response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
-
-        verify(orderedQuantityRestService, times(1))
-                .addOrderedQuantityToPlan(any(CreateOrderedQuantityRequestDTO.class));
-    }
-
-    // ===== UPDATE ORDERED QUANTITY TESTS =====
-    
-    @Test
-    void testUpdateOrderedQuantity_Success() {
-        OrderedQuantityResponseDTO updatedDTO = OrderedQuantityResponseDTO.builder()
-                .id(testOrderedQuantityId)
-                .activityId(testActivityId)
-                .activityName("Test Activity")
-                .startDate(LocalDateTime.of(2024, 1, 1, 10, 0))
-                .endDate(LocalDateTime.of(2024, 1, 1, 12, 0))
-                .price(100000L)
-                .quota(20)
-                .orderedQuota(10)
-                .total(1000000L)
+                .total(10000000L)
                 .deleted(false)
                 .build();
 
-        when(orderedQuantityRestService.updateOrderedQuantity(eq(testOrderedQuantityId), any(UpdateOrderedQuantityRequestDTO.class)))
-                .thenReturn(updatedDTO);
+        createRequest = new CreateOrderedQuantityRequestDTO();
+        createRequest.setPlanId(planId);
+        createRequest.setActivityId("ACT-001");
+        createRequest.setOrderedQuota(5);
 
-        ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> response = 
-                orderedQuantityRestController.updateOrderedQuantity(testOrderedQuantityId, updateDTO);
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(200, response.getBody().getStatus());
-        assertEquals("Ordered quantity updated successfully", response.getBody().getMessage());
-        assertEquals(updatedDTO, response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
-
-        verify(orderedQuantityRestService, times(1))
-                .updateOrderedQuantity(eq(testOrderedQuantityId), any(UpdateOrderedQuantityRequestDTO.class));
+        updateRequest = new UpdateOrderedQuantityRequestDTO();
+        updateRequest.setOrderedQuota(10);
     }
 
-    @Test
-    void testUpdateOrderedQuantity_IllegalArgumentException() {
-        when(orderedQuantityRestService.updateOrderedQuantity(eq(testOrderedQuantityId), any(UpdateOrderedQuantityRequestDTO.class)))
-                .thenThrow(new IllegalArgumentException("Ordered quantity not found"));
+    // ==================== GET ORDERED ACTIVITIES BY PLAN TESTS ====================
+    @Nested
+    @DisplayName("getOrderedActivitiesByPlan Tests")
+    class GetOrderedActivitiesByPlanTests {
 
-        ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> response = 
-                orderedQuantityRestController.updateOrderedQuantity(testOrderedQuantityId, updateDTO);
+        @Test
+        @DisplayName("Should get ordered activities by plan successfully")
+        void getOrderedActivitiesByPlan_Success() {
+            List<OrderedQuantityResponseDTO> activities = Arrays.asList(orderedQuantityResponse);
+            when(orderedQuantityRestService.getOrderedActivitiesByPlan(planId)).thenReturn(activities);
 
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(400, response.getBody().getStatus());
-        assertEquals("Ordered quantity not found", response.getBody().getMessage());
-        assertNull(response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
+            ResponseEntity<BaseResponseDTO<List<OrderedQuantityResponseDTO>>> response = 
+                    orderedQuantityRestController.getOrderedActivitiesByPlan(planId);
 
-        verify(orderedQuantityRestService, times(1))
-                .updateOrderedQuantity(eq(testOrderedQuantityId), any(UpdateOrderedQuantityRequestDTO.class));
+            assertNotNull(response);
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals(HttpStatus.OK.value(), response.getBody().getStatus());
+            assertEquals("Ordered activities retrieved successfully", response.getBody().getMessage());
+            assertEquals(1, response.getBody().getData().size());
+            assertEquals(orderedQuantityId, response.getBody().getData().get(0).getId());
+            assertNotNull(response.getBody().getTimestamp());
+
+            verify(orderedQuantityRestService, times(1)).getOrderedActivitiesByPlan(planId);
+        }
+
+        @Test
+        @DisplayName("Should return empty list when no ordered activities")
+        void getOrderedActivitiesByPlan_Empty() {
+            when(orderedQuantityRestService.getOrderedActivitiesByPlan(planId)).thenReturn(Arrays.asList());
+
+            ResponseEntity<BaseResponseDTO<List<OrderedQuantityResponseDTO>>> response = 
+                    orderedQuantityRestController.getOrderedActivitiesByPlan(planId);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertTrue(response.getBody().getData().isEmpty());
+
+            verify(orderedQuantityRestService, times(1)).getOrderedActivitiesByPlan(planId);
+        }
+
+        @Test
+        @DisplayName("Should return INTERNAL_SERVER_ERROR when exception occurs")
+        void getOrderedActivitiesByPlan_InternalServerError() {
+            when(orderedQuantityRestService.getOrderedActivitiesByPlan(any(UUID.class)))
+                    .thenThrow(new RuntimeException("Database error"));
+
+            ResponseEntity<BaseResponseDTO<List<OrderedQuantityResponseDTO>>> response = 
+                    orderedQuantityRestController.getOrderedActivitiesByPlan(planId);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+            assertEquals("An error occurred while retrieving ordered activities", response.getBody().getMessage());
+            assertNull(response.getBody().getData());
+
+            verify(orderedQuantityRestService, times(1)).getOrderedActivitiesByPlan(planId);
+        }
+
+        @Test
+        @DisplayName("Should get multiple ordered activities successfully")
+        void getOrderedActivitiesByPlan_MultipleActivities() {
+            OrderedQuantityResponseDTO secondActivity = OrderedQuantityResponseDTO.builder()
+                    .id(UUID.randomUUID())
+                    .activityName("Hotel Booking")
+                    .activityId("ACT-002")
+                    .orderedQuota(2)
+                    .build();
+            List<OrderedQuantityResponseDTO> activities = Arrays.asList(orderedQuantityResponse, secondActivity);
+            when(orderedQuantityRestService.getOrderedActivitiesByPlan(planId)).thenReturn(activities);
+
+            ResponseEntity<BaseResponseDTO<List<OrderedQuantityResponseDTO>>> response = 
+                    orderedQuantityRestController.getOrderedActivitiesByPlan(planId);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals(2, response.getBody().getData().size());
+
+            verify(orderedQuantityRestService, times(1)).getOrderedActivitiesByPlan(planId);
+        }
     }
 
-    @Test
-    void testUpdateOrderedQuantity_RuntimeException() {
-        when(orderedQuantityRestService.updateOrderedQuantity(eq(testOrderedQuantityId), any(UpdateOrderedQuantityRequestDTO.class)))
-                .thenThrow(new RuntimeException("Database error"));
+    // ==================== ADD ORDERED QUANTITY TO PLAN TESTS ====================
+    @Nested
+    @DisplayName("addOrderedQuantityToPlan Tests")
+    class AddOrderedQuantityToPlanTests {
 
-        ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> response = 
-                orderedQuantityRestController.updateOrderedQuantity(testOrderedQuantityId, updateDTO);
+        @Test
+        @DisplayName("Should add ordered quantity to plan successfully")
+        void addOrderedQuantityToPlan_Success() {
+            when(orderedQuantityRestService.addOrderedQuantityToPlan(any(CreateOrderedQuantityRequestDTO.class)))
+                    .thenReturn(orderedQuantityResponse);
 
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(500, response.getBody().getStatus());
-        assertEquals("An error occurred while updating ordered quantity", response.getBody().getMessage());
-        assertNull(response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
+            ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> response = 
+                    orderedQuantityRestController.addOrderedQuantityToPlan(createRequest);
 
-        verify(orderedQuantityRestService, times(1))
-                .updateOrderedQuantity(eq(testOrderedQuantityId), any(UpdateOrderedQuantityRequestDTO.class));
+            assertNotNull(response);
+            assertEquals(HttpStatus.CREATED, response.getStatusCode());
+            assertEquals(HttpStatus.CREATED.value(), response.getBody().getStatus());
+            assertEquals("Activity added to plan successfully", response.getBody().getMessage());
+            assertEquals(orderedQuantityId, response.getBody().getData().getId());
+            assertEquals(5, response.getBody().getData().getOrderedQuota());
+            assertNotNull(response.getBody().getTimestamp());
+
+            verify(orderedQuantityRestService, times(1)).addOrderedQuantityToPlan(any(CreateOrderedQuantityRequestDTO.class));
+        }
+
+        @Test
+        @DisplayName("Should return BAD_REQUEST when plan not found")
+        void addOrderedQuantityToPlan_PlanNotFound() {
+            when(orderedQuantityRestService.addOrderedQuantityToPlan(any(CreateOrderedQuantityRequestDTO.class)))
+                    .thenThrow(new IllegalArgumentException("Plan not found"));
+
+            ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> response = 
+                    orderedQuantityRestController.addOrderedQuantityToPlan(createRequest);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+            assertEquals("Plan not found", response.getBody().getMessage());
+            assertNull(response.getBody().getData());
+
+            verify(orderedQuantityRestService, times(1)).addOrderedQuantityToPlan(any(CreateOrderedQuantityRequestDTO.class));
+        }
+
+        @Test
+        @DisplayName("Should return BAD_REQUEST when activity not found")
+        void addOrderedQuantityToPlan_ActivityNotFound() {
+            when(orderedQuantityRestService.addOrderedQuantityToPlan(any(CreateOrderedQuantityRequestDTO.class)))
+                    .thenThrow(new IllegalArgumentException("Activity not found"));
+
+            ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> response = 
+                    orderedQuantityRestController.addOrderedQuantityToPlan(createRequest);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+            assertEquals("Activity not found", response.getBody().getMessage());
+
+            verify(orderedQuantityRestService, times(1)).addOrderedQuantityToPlan(any(CreateOrderedQuantityRequestDTO.class));
+        }
+
+        @Test
+        @DisplayName("Should return BAD_REQUEST when insufficient quota")
+        void addOrderedQuantityToPlan_InsufficientQuota() {
+            when(orderedQuantityRestService.addOrderedQuantityToPlan(any(CreateOrderedQuantityRequestDTO.class)))
+                    .thenThrow(new IllegalArgumentException("Insufficient quota available"));
+
+            ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> response = 
+                    orderedQuantityRestController.addOrderedQuantityToPlan(createRequest);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+            assertEquals("Insufficient quota available", response.getBody().getMessage());
+
+            verify(orderedQuantityRestService, times(1)).addOrderedQuantityToPlan(any(CreateOrderedQuantityRequestDTO.class));
+        }
+
+        @Test
+        @DisplayName("Should return INTERNAL_SERVER_ERROR when exception occurs")
+        void addOrderedQuantityToPlan_InternalServerError() {
+            when(orderedQuantityRestService.addOrderedQuantityToPlan(any(CreateOrderedQuantityRequestDTO.class)))
+                    .thenThrow(new RuntimeException("Database error"));
+
+            ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> response = 
+                    orderedQuantityRestController.addOrderedQuantityToPlan(createRequest);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+            assertEquals("An error occurred while adding activity to plan", response.getBody().getMessage());
+            assertNull(response.getBody().getData());
+
+            verify(orderedQuantityRestService, times(1)).addOrderedQuantityToPlan(any(CreateOrderedQuantityRequestDTO.class));
+        }
     }
 
-    // ===== DELETE ORDERED QUANTITY TESTS =====
-    
-    @Test
-    void testDeleteOrderedQuantity_Success() {
-        doNothing().when(orderedQuantityRestService).deleteOrderedQuantity(testOrderedQuantityId);
+    // ==================== UPDATE ORDERED QUANTITY TESTS ====================
+    @Nested
+    @DisplayName("updateOrderedQuantity Tests")
+    class UpdateOrderedQuantityTests {
 
-        ResponseEntity<BaseResponseDTO<Void>> response = 
-                orderedQuantityRestController.deleteOrderedQuantity(testOrderedQuantityId);
+        @Test
+        @DisplayName("Should update ordered quantity successfully")
+        void updateOrderedQuantity_Success() {
+            OrderedQuantityResponseDTO updatedResponse = OrderedQuantityResponseDTO.builder()
+                    .id(orderedQuantityId)
+                    .activityName("Garuda Indonesia Flight")
+                    .orderedQuota(10)
+                    .total(20000000L)
+                    .build();
+            when(orderedQuantityRestService.updateOrderedQuantity(eq(orderedQuantityId), any(UpdateOrderedQuantityRequestDTO.class)))
+                    .thenReturn(updatedResponse);
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(200, response.getBody().getStatus());
-        assertEquals("Ordered quantity deleted successfully", response.getBody().getMessage());
-        assertNull(response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
+            ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> response = 
+                    orderedQuantityRestController.updateOrderedQuantity(orderedQuantityId, updateRequest);
 
-        verify(orderedQuantityRestService, times(1)).deleteOrderedQuantity(testOrderedQuantityId);
+            assertNotNull(response);
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals("Ordered quantity updated successfully", response.getBody().getMessage());
+            assertEquals(10, response.getBody().getData().getOrderedQuota());
+            assertNotNull(response.getBody().getTimestamp());
+
+            verify(orderedQuantityRestService, times(1)).updateOrderedQuantity(eq(orderedQuantityId), any(UpdateOrderedQuantityRequestDTO.class));
+        }
+
+        @Test
+        @DisplayName("Should return BAD_REQUEST when ordered quantity not found")
+        void updateOrderedQuantity_NotFound() {
+            UUID invalidId = UUID.randomUUID();
+            when(orderedQuantityRestService.updateOrderedQuantity(eq(invalidId), any(UpdateOrderedQuantityRequestDTO.class)))
+                    .thenThrow(new IllegalArgumentException("Ordered quantity not found"));
+
+            ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> response = 
+                    orderedQuantityRestController.updateOrderedQuantity(invalidId, updateRequest);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+            assertEquals("Ordered quantity not found", response.getBody().getMessage());
+            assertNull(response.getBody().getData());
+
+            verify(orderedQuantityRestService, times(1)).updateOrderedQuantity(eq(invalidId), any(UpdateOrderedQuantityRequestDTO.class));
+        }
+
+        @Test
+        @DisplayName("Should return BAD_REQUEST when invalid quantity")
+        void updateOrderedQuantity_InvalidQuantity() {
+            when(orderedQuantityRestService.updateOrderedQuantity(any(UUID.class), any(UpdateOrderedQuantityRequestDTO.class)))
+                    .thenThrow(new IllegalArgumentException("Ordered quota must be greater than 0"));
+
+            ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> response = 
+                    orderedQuantityRestController.updateOrderedQuantity(orderedQuantityId, updateRequest);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+            assertEquals("Ordered quota must be greater than 0", response.getBody().getMessage());
+
+            verify(orderedQuantityRestService, times(1)).updateOrderedQuantity(any(UUID.class), any(UpdateOrderedQuantityRequestDTO.class));
+        }
+
+        @Test
+        @DisplayName("Should return INTERNAL_SERVER_ERROR when exception occurs")
+        void updateOrderedQuantity_InternalServerError() {
+            when(orderedQuantityRestService.updateOrderedQuantity(any(UUID.class), any(UpdateOrderedQuantityRequestDTO.class)))
+                    .thenThrow(new RuntimeException("Database error"));
+
+            ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> response = 
+                    orderedQuantityRestController.updateOrderedQuantity(orderedQuantityId, updateRequest);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+            assertEquals("An error occurred while updating ordered quantity", response.getBody().getMessage());
+            assertNull(response.getBody().getData());
+
+            verify(orderedQuantityRestService, times(1)).updateOrderedQuantity(any(UUID.class), any(UpdateOrderedQuantityRequestDTO.class));
+        }
     }
 
-    @Test
-    void testDeleteOrderedQuantity_IllegalArgumentException() {
-        doThrow(new IllegalArgumentException("Ordered quantity not found"))
-                .when(orderedQuantityRestService).deleteOrderedQuantity(testOrderedQuantityId);
+    // ==================== DELETE ORDERED QUANTITY TESTS ====================
+    @Nested
+    @DisplayName("deleteOrderedQuantity Tests")
+    class DeleteOrderedQuantityTests {
 
-        ResponseEntity<BaseResponseDTO<Void>> response = 
-                orderedQuantityRestController.deleteOrderedQuantity(testOrderedQuantityId);
+        @Test
+        @DisplayName("Should delete ordered quantity successfully")
+        void deleteOrderedQuantity_Success() {
+            doNothing().when(orderedQuantityRestService).deleteOrderedQuantity(orderedQuantityId);
 
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(400, response.getBody().getStatus());
-        assertEquals("Ordered quantity not found", response.getBody().getMessage());
-        assertNull(response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
+            ResponseEntity<BaseResponseDTO<Void>> response = 
+                    orderedQuantityRestController.deleteOrderedQuantity(orderedQuantityId);
 
-        verify(orderedQuantityRestService, times(1)).deleteOrderedQuantity(testOrderedQuantityId);
+            assertNotNull(response);
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals("Ordered quantity deleted successfully", response.getBody().getMessage());
+            assertNull(response.getBody().getData());
+            assertNotNull(response.getBody().getTimestamp());
+
+            verify(orderedQuantityRestService, times(1)).deleteOrderedQuantity(orderedQuantityId);
+        }
+
+        @Test
+        @DisplayName("Should return BAD_REQUEST when ordered quantity not found")
+        void deleteOrderedQuantity_NotFound() {
+            UUID invalidId = UUID.randomUUID();
+            doThrow(new IllegalArgumentException("Ordered quantity not found"))
+                    .when(orderedQuantityRestService).deleteOrderedQuantity(invalidId);
+
+            ResponseEntity<BaseResponseDTO<Void>> response = 
+                    orderedQuantityRestController.deleteOrderedQuantity(invalidId);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+            assertEquals("Ordered quantity not found", response.getBody().getMessage());
+
+            verify(orderedQuantityRestService, times(1)).deleteOrderedQuantity(invalidId);
+        }
+
+        @Test
+        @DisplayName("Should return BAD_REQUEST when already deleted")
+        void deleteOrderedQuantity_AlreadyDeleted() {
+            doThrow(new IllegalArgumentException("Ordered quantity already deleted"))
+                    .when(orderedQuantityRestService).deleteOrderedQuantity(orderedQuantityId);
+
+            ResponseEntity<BaseResponseDTO<Void>> response = 
+                    orderedQuantityRestController.deleteOrderedQuantity(orderedQuantityId);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+            assertEquals("Ordered quantity already deleted", response.getBody().getMessage());
+
+            verify(orderedQuantityRestService, times(1)).deleteOrderedQuantity(orderedQuantityId);
+        }
+
+        @Test
+        @DisplayName("Should return INTERNAL_SERVER_ERROR when exception occurs")
+        void deleteOrderedQuantity_InternalServerError() {
+            doThrow(new RuntimeException("Database error"))
+                    .when(orderedQuantityRestService).deleteOrderedQuantity(any(UUID.class));
+
+            ResponseEntity<BaseResponseDTO<Void>> response = 
+                    orderedQuantityRestController.deleteOrderedQuantity(orderedQuantityId);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+            assertEquals("An error occurred while deleting ordered quantity", response.getBody().getMessage());
+
+            verify(orderedQuantityRestService, times(1)).deleteOrderedQuantity(orderedQuantityId);
+        }
     }
 
-    @Test
-    void testDeleteOrderedQuantity_RuntimeException() {
-        doThrow(new RuntimeException("Database error"))
-                .when(orderedQuantityRestService).deleteOrderedQuantity(testOrderedQuantityId);
+    // ==================== GET ORDERED QUANTITY BY ID TESTS ====================
+    @Nested
+    @DisplayName("getOrderedQuantityById Tests")
+    class GetOrderedQuantityByIdTests {
 
-        ResponseEntity<BaseResponseDTO<Void>> response = 
-                orderedQuantityRestController.deleteOrderedQuantity(testOrderedQuantityId);
+        @Test
+        @DisplayName("Should get ordered quantity by ID successfully")
+        void getOrderedQuantityById_Success() {
+            when(orderedQuantityRestService.getOrderedQuantityById(orderedQuantityId))
+                    .thenReturn(orderedQuantityResponse);
 
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(500, response.getBody().getStatus());
-        assertEquals("An error occurred while deleting ordered quantity", response.getBody().getMessage());
-        assertNull(response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
+            ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> response = 
+                    orderedQuantityRestController.getOrderedQuantityById(orderedQuantityId);
 
-        verify(orderedQuantityRestService, times(1)).deleteOrderedQuantity(testOrderedQuantityId);
-    }
+            assertNotNull(response);
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals("Ordered quantity retrieved successfully", response.getBody().getMessage());
+            assertEquals(orderedQuantityId, response.getBody().getData().getId());
+            assertEquals("Garuda Indonesia Flight", response.getBody().getData().getActivityName());
+            assertEquals(5, response.getBody().getData().getOrderedQuota());
 
-    // ===== GET ORDERED QUANTITY BY ID TESTS =====
-    
-    @Test
-    void testGetOrderedQuantityById_Success() {
-        when(orderedQuantityRestService.getOrderedQuantityById(testOrderedQuantityId))
-                .thenReturn(orderedQuantityResponseDTO);
+            verify(orderedQuantityRestService, times(1)).getOrderedQuantityById(orderedQuantityId);
+        }
 
-        ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> response = 
-                orderedQuantityRestController.getOrderedQuantityById(testOrderedQuantityId);
+        @Test
+        @DisplayName("Should get ordered quantity with all fields")
+        void getOrderedQuantityById_AllFields() {
+            when(orderedQuantityRestService.getOrderedQuantityById(orderedQuantityId))
+                    .thenReturn(orderedQuantityResponse);
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(200, response.getBody().getStatus());
-        assertEquals("Ordered quantity retrieved successfully", response.getBody().getMessage());
-        assertEquals(orderedQuantityResponseDTO, response.getBody().getData());
+            ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> response = 
+                    orderedQuantityRestController.getOrderedQuantityById(orderedQuantityId);
 
-        verify(orderedQuantityRestService, times(1)).getOrderedQuantityById(testOrderedQuantityId);
+            assertNotNull(response);
+            OrderedQuantityResponseDTO data = response.getBody().getData();
+            assertEquals("ACT-001", data.getActivityId());
+            assertEquals(LocalDateTime.of(2024, 6, 1, 8, 0), data.getStartDate());
+            assertEquals(LocalDateTime.of(2024, 6, 1, 10, 0), data.getEndDate());
+            assertEquals(2000000L, data.getPrice());
+            assertEquals(100, data.getQuota());
+            assertEquals(10000000L, data.getTotal());
+            assertFalse(data.getDeleted());
+
+            verify(orderedQuantityRestService, times(1)).getOrderedQuantityById(orderedQuantityId);
+        }
+
+        @Test
+        @DisplayName("Should get ordered quantity for different IDs")
+        void getOrderedQuantityById_DifferentIds() {
+            UUID anotherId = UUID.randomUUID();
+            OrderedQuantityResponseDTO anotherResponse = OrderedQuantityResponseDTO.builder()
+                    .id(anotherId)
+                    .activityName("Hotel Booking")
+                    .orderedQuota(2)
+                    .build();
+            when(orderedQuantityRestService.getOrderedQuantityById(anotherId)).thenReturn(anotherResponse);
+
+            ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> response = 
+                    orderedQuantityRestController.getOrderedQuantityById(anotherId);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals(anotherId, response.getBody().getData().getId());
+            assertEquals("Hotel Booking", response.getBody().getData().getActivityName());
+
+            verify(orderedQuantityRestService, times(1)).getOrderedQuantityById(anotherId);
+        }
     }
 }

@@ -8,6 +8,8 @@ import apap.ti._5.tour_package_2306219575_be.restdto.response.plan.PlanDetailRes
 import apap.ti._5.tour_package_2306219575_be.restdto.response.plan.PlanListResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restservice.PlanRestService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -22,8 +24,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -35,500 +36,488 @@ class PlanRestControllerTest {
     @InjectMocks
     private PlanRestController planRestController;
 
-    private UUID testPlanId;
-    private String testPackageId;
-    private CreatePlanRequestDTO createPlanDTO;
-    private UpdatePlanRequestDTO updatePlanDTO;
-    private CreatePlanResponseDTO createPlanResponseDTO;
-    private PlanDetailResponseDTO planDetailResponseDTO;
-    private PlanListResponseDTO planListResponseDTO;
+    private UUID planId;
+    private String packageId;
+    private CreatePlanResponseDTO createPlanResponse;
+    private PlanDetailResponseDTO planDetail;
+    private PlanListResponseDTO planList;
+    private CreatePlanRequestDTO createRequest;
+    private UpdatePlanRequestDTO updateRequest;
 
     @BeforeEach
     void setUp() {
-        testPlanId = UUID.randomUUID();
-        testPackageId = "PACK-USER123-001";
+        planId = UUID.randomUUID();
+        packageId = "PKG-001";
 
-        // Setup CreatePlanRequestDTO
-        createPlanDTO = new CreatePlanRequestDTO();
-        createPlanDTO.setPlanName("Test Plan");
-        createPlanDTO.setActivityType("Culinary");
-        createPlanDTO.setStartDate(LocalDateTime.of(2024, 1, 1, 10, 0));
-        createPlanDTO.setEndDate(LocalDateTime.of(2024, 1, 1, 12, 0));
-        createPlanDTO.setStartLocation("Jakarta");
-        createPlanDTO.setEndLocation("Bandung");
-
-        // Setup UpdatePlanRequestDTO
-        updatePlanDTO = new UpdatePlanRequestDTO();
-        updatePlanDTO.setPlanName("Updated Plan");
-        updatePlanDTO.setStartDate(LocalDateTime.of(2024, 1, 2, 10, 0));
-        updatePlanDTO.setEndDate(LocalDateTime.of(2024, 1, 2, 14, 0));
-        updatePlanDTO.setStartLocation("Surabaya");
-        updatePlanDTO.setEndLocation("Malang");
-
-        // Setup CreatePlanResponseDTO
-        createPlanResponseDTO = CreatePlanResponseDTO.builder()
-                .id(testPlanId)
-                .packageId(testPackageId)
-                .planName("Test Plan")
-                .activityType("Culinary")
-                .startDate(LocalDateTime.of(2024, 1, 1, 10, 0))
-                .endDate(LocalDateTime.of(2024, 1, 1, 12, 0))
+        createPlanResponse = CreatePlanResponseDTO.builder()
+                .id(planId)
+                .planName("Day 1 - Bali Tour")
+                .activityType("Flight")
+                .price(2000000L)
+                .startDate(LocalDateTime.of(2024, 6, 1, 8, 0))
+                .endDate(LocalDateTime.of(2024, 6, 1, 12, 0))
                 .startLocation("Jakarta")
-                .endLocation("Bandung")
-                .status("Pending")
-                .price(0L)
+                .endLocation("Bali")
+                .status("Active")
+                .packageId(packageId)
                 .build();
 
-        // Setup PlanDetailResponseDTO
-        planDetailResponseDTO = PlanDetailResponseDTO.builder()
-                .id(testPlanId)
-                .packageId(testPackageId)
-                .planName("Test Plan")
-                .activityType("Culinary")
-                .startDate(LocalDateTime.of(2024, 1, 1, 10, 0))
-                .endDate(LocalDateTime.of(2024, 1, 1, 12, 0))
+        planDetail = PlanDetailResponseDTO.builder()
+                .id(planId)
+                .planName("Day 1 - Bali Tour")
+                .activityType("Flight")
+                .price(2000000L)
+                .startDate(LocalDateTime.of(2024, 6, 1, 8, 0))
+                .endDate(LocalDateTime.of(2024, 6, 1, 12, 0))
                 .startLocation("Jakarta")
-                .endLocation("Bandung")
-                .status("Pending")
-                .price(500000L)
+                .endLocation("Bali")
+                .status("Active")
+                .packageId(packageId)
+                .packageName("Bali Tour Package")
+                .packageStatus("Pending")
                 .orderedQuantities(Arrays.asList())
                 .build();
 
-        // Setup PlanListResponseDTO
-        planListResponseDTO = PlanListResponseDTO.builder()
-                .id(testPlanId)
-                .planName("Test Plan")
-                .activityType("Culinary")
-                .startDate(LocalDateTime.of(2024, 1, 1, 10, 0))
-                .endDate(LocalDateTime.of(2024, 1, 1, 12, 0))
-                .status("Pending")
-                .price(500000L)
-                .build();
-    }
-
-    // ===== CREATE PLAN TESTS =====
-    
-    @Test
-    void testCreatePlan_Success() {
-        when(planRestService.createPlan(eq(testPackageId), any(CreatePlanRequestDTO.class)))
-                .thenReturn(createPlanResponseDTO);
-
-        ResponseEntity<BaseResponseDTO<CreatePlanResponseDTO>> response = 
-                planRestController.createPlan(testPackageId, createPlanDTO);
-
-        assertEquals(HttpStatus.CREATED, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(201, response.getBody().getStatus());
-        assertEquals("Plan created successfully", response.getBody().getMessage());
-        assertEquals(createPlanResponseDTO, response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
-
-        verify(planRestService, times(1))
-                .createPlan(eq(testPackageId), any(CreatePlanRequestDTO.class));
-    }
-
-    @Test
-    void testCreatePlan_IllegalArgumentException() {
-        when(planRestService.createPlan(eq(testPackageId), any(CreatePlanRequestDTO.class)))
-                .thenThrow(new IllegalArgumentException("Package not found"));
-
-        ResponseEntity<BaseResponseDTO<CreatePlanResponseDTO>> response = 
-                planRestController.createPlan(testPackageId, createPlanDTO);
-
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(400, response.getBody().getStatus());
-        assertEquals("Package not found", response.getBody().getMessage());
-        assertNull(response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
-
-        verify(planRestService, times(1))
-                .createPlan(eq(testPackageId), any(CreatePlanRequestDTO.class));
-    }
-
-    @Test
-    void testCreatePlan_RuntimeException() {
-        when(planRestService.createPlan(eq(testPackageId), any(CreatePlanRequestDTO.class)))
-                .thenThrow(new RuntimeException("Database error"));
-
-        ResponseEntity<BaseResponseDTO<CreatePlanResponseDTO>> response = 
-                planRestController.createPlan(testPackageId, createPlanDTO);
-
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(500, response.getBody().getStatus());
-        assertTrue(response.getBody().getMessage().contains("Failed to create plan"));
-        assertNull(response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
-
-        verify(planRestService, times(1))
-                .createPlan(eq(testPackageId), any(CreatePlanRequestDTO.class));
-    }
-
-    // ===== GET PLANS BY PACKAGE ID TESTS =====
-    
-    @Test
-    void testGetPlansByPackageId_Success() {
-        List<PlanListResponseDTO> plans = Arrays.asList(planListResponseDTO);
-        when(planRestService.getPlansByPackageId(testPackageId)).thenReturn(plans);
-
-        ResponseEntity<BaseResponseDTO<List<PlanListResponseDTO>>> response = 
-                planRestController.getPlansByPackageId(testPackageId);
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(200, response.getBody().getStatus());
-        assertEquals("Successfully retrieved plans for package", response.getBody().getMessage());
-        assertEquals(1, response.getBody().getData().size());
-        assertNotNull(response.getBody().getTimestamp());
-
-        verify(planRestService, times(1)).getPlansByPackageId(testPackageId);
-    }
-
-    @Test
-    void testGetPlansByPackageId_IllegalArgumentException() {
-        when(planRestService.getPlansByPackageId(testPackageId))
-                .thenThrow(new IllegalArgumentException("Package not found"));
-
-        ResponseEntity<BaseResponseDTO<List<PlanListResponseDTO>>> response = 
-                planRestController.getPlansByPackageId(testPackageId);
-
-        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(404, response.getBody().getStatus());
-        assertEquals("Package not found", response.getBody().getMessage());
-        assertNull(response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
-
-        verify(planRestService, times(1)).getPlansByPackageId(testPackageId);
-    }
-
-    @Test
-    void testGetPlansByPackageId_RuntimeException() {
-        when(planRestService.getPlansByPackageId(testPackageId))
-                .thenThrow(new RuntimeException("Database error"));
-
-        ResponseEntity<BaseResponseDTO<List<PlanListResponseDTO>>> response = 
-                planRestController.getPlansByPackageId(testPackageId);
-
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(500, response.getBody().getStatus());
-        assertTrue(response.getBody().getMessage().contains("Failed to retrieve plans"));
-        assertNull(response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
-
-        verify(planRestService, times(1)).getPlansByPackageId(testPackageId);
-    }
-
-    // ===== GET PLAN BY ID TESTS =====
-    
-    @Test
-    void testGetPlanById_Success() {
-        when(planRestService.getPlanById(testPlanId)).thenReturn(planDetailResponseDTO);
-
-        ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
-                planRestController.getPlanById(testPlanId);
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(200, response.getBody().getStatus());
-        assertEquals("Successfully retrieved plan details", response.getBody().getMessage());
-        assertEquals(planDetailResponseDTO, response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
-
-        verify(planRestService, times(1)).getPlanById(testPlanId);
-    }
-
-    @Test
-    void testGetPlanById_IllegalArgumentException() {
-        when(planRestService.getPlanById(testPlanId))
-                .thenThrow(new IllegalArgumentException("Plan not found"));
-
-        ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
-                planRestController.getPlanById(testPlanId);
-
-        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(404, response.getBody().getStatus());
-        assertEquals("Plan not found", response.getBody().getMessage());
-        assertNull(response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
-
-        verify(planRestService, times(1)).getPlanById(testPlanId);
-    }
-
-    @Test
-    void testGetPlanById_RuntimeException() {
-        when(planRestService.getPlanById(testPlanId))
-                .thenThrow(new RuntimeException("Unexpected error"));
-
-        ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
-                planRestController.getPlanById(testPlanId);
-
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(500, response.getBody().getStatus());
-        assertTrue(response.getBody().getMessage().contains("Failed to retrieve plan details"));
-        assertNull(response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
-
-        verify(planRestService, times(1)).getPlanById(testPlanId);
-    }
-
-    // ===== GET PLAN FOR EDIT TESTS =====
-    
-    @Test
-    void testGetPlanForEdit_Success() {
-        when(planRestService.getPlanForEdit(testPlanId)).thenReturn(planDetailResponseDTO);
-
-        ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
-                planRestController.getPlanForEdit(testPlanId);
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(200, response.getBody().getStatus());
-        assertEquals("Successfully retrieved plan for editing", response.getBody().getMessage());
-        assertEquals(planDetailResponseDTO, response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
-
-        verify(planRestService, times(1)).getPlanForEdit(testPlanId);
-    }
-
-    @Test
-    void testGetPlanForEdit_IllegalArgumentException() {
-        when(planRestService.getPlanForEdit(testPlanId))
-                .thenThrow(new IllegalArgumentException("Plan not found"));
-
-        ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
-                planRestController.getPlanForEdit(testPlanId);
-
-        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(404, response.getBody().getStatus());
-        assertEquals("Plan not found", response.getBody().getMessage());
-        assertNull(response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
-
-        verify(planRestService, times(1)).getPlanForEdit(testPlanId);
-    }
-
-    @Test
-    void testGetPlanForEdit_RuntimeException() {
-        when(planRestService.getPlanForEdit(testPlanId))
-                .thenThrow(new RuntimeException("Server error"));
-
-        ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
-                planRestController.getPlanForEdit(testPlanId);
-
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(500, response.getBody().getStatus());
-        assertTrue(response.getBody().getMessage().contains("Failed to retrieve plan"));
-        assertNull(response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
-
-        verify(planRestService, times(1)).getPlanForEdit(testPlanId);
-    }
-
-    // ===== UPDATE PLAN TESTS =====
-    
-    @Test
-    void testUpdatePlan_Success() {
-        PlanDetailResponseDTO updatedPlan = PlanDetailResponseDTO.builder()
-                .id(testPlanId)
-                .packageId(testPackageId)
-                .planName("Updated Plan")
-                .activityType("Tourism")
-                .startDate(LocalDateTime.of(2024, 1, 2, 10, 0))
-                .endDate(LocalDateTime.of(2024, 1, 2, 14, 0))
-                .startLocation("Surabaya")
-                .endLocation("Malang")
-                .status("Pending")
-                .price(750000L)
-                .orderedQuantities(Arrays.asList())
-                .build();
-
-        when(planRestService.updatePlan(eq(testPlanId), any(UpdatePlanRequestDTO.class)))
-                .thenReturn(updatedPlan);
-
-        ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
-                planRestController.updatePlan(testPlanId, updatePlanDTO);
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(200, response.getBody().getStatus());
-        assertEquals("Plan updated successfully", response.getBody().getMessage());
-        assertEquals(updatedPlan, response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
-
-        verify(planRestService, times(1))
-                .updatePlan(eq(testPlanId), any(UpdatePlanRequestDTO.class));
-    }
-
-    @Test
-    void testUpdatePlan_IllegalArgumentException() {
-        when(planRestService.updatePlan(eq(testPlanId), any(UpdatePlanRequestDTO.class)))
-                .thenThrow(new IllegalArgumentException("Plan name is required"));
-
-        ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
-                planRestController.updatePlan(testPlanId, updatePlanDTO);
-
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(400, response.getBody().getStatus());
-        assertEquals("Plan name is required", response.getBody().getMessage());
-        assertNull(response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
-
-        verify(planRestService, times(1))
-                .updatePlan(eq(testPlanId), any(UpdatePlanRequestDTO.class));
-    }
-
-    @Test
-    void testUpdatePlan_RuntimeException() {
-        when(planRestService.updatePlan(eq(testPlanId), any(UpdatePlanRequestDTO.class)))
-                .thenThrow(new RuntimeException("Database error"));
-
-        ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
-                planRestController.updatePlan(testPlanId, updatePlanDTO);
-
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(500, response.getBody().getStatus());
-        assertTrue(response.getBody().getMessage().contains("Failed to update plan"));
-        assertNull(response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
-
-        verify(planRestService, times(1))
-                .updatePlan(eq(testPlanId), any(UpdatePlanRequestDTO.class));
-    }
-
-    // ===== DELETE PLAN TESTS =====
-    
-    @Test
-    void testDeletePlan_Success() {
-        PlanDetailResponseDTO deletedPlan = PlanDetailResponseDTO.builder()
-                .id(testPlanId)
-                .packageId(testPackageId)
-                .planName("Test Plan")
-                .activityType("Culinary")
-                .startDate(LocalDateTime.of(2024, 1, 1, 10, 0))
-                .endDate(LocalDateTime.of(2024, 1, 1, 12, 0))
+        planList = PlanListResponseDTO.builder()
+                .id(planId)
+                .planName("Day 1 - Bali Tour")
+                .activityType("Flight")
+                .price(2000000L)
+                .startDate(LocalDateTime.of(2024, 6, 1, 8, 0))
+                .endDate(LocalDateTime.of(2024, 6, 1, 12, 0))
                 .startLocation("Jakarta")
-                .endLocation("Bandung")
-                .status("Deleted")
-                .price(0L)
-                .orderedQuantities(Arrays.asList())
+                .endLocation("Bali")
+                .status("Active")
+                .activitiesCount(3)
                 .build();
 
-        when(planRestService.deletePlan(testPlanId)).thenReturn(deletedPlan);
+        createRequest = new CreatePlanRequestDTO();
+        createRequest.setPlanName("Day 1 - Bali Tour");
+        createRequest.setActivityType("Flight");
+        createRequest.setStartDate(LocalDateTime.of(2024, 6, 1, 8, 0));
+        createRequest.setEndDate(LocalDateTime.of(2024, 6, 1, 12, 0));
+        createRequest.setStartLocation("Jakarta");
+        createRequest.setEndLocation("Bali");
 
-        ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
-                planRestController.deletePlan(testPlanId);
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(200, response.getBody().getStatus());
-        assertEquals("Plan deleted successfully", response.getBody().getMessage());
-        assertEquals(deletedPlan, response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
-
-        verify(planRestService, times(1)).deletePlan(testPlanId);
+        updateRequest = new UpdatePlanRequestDTO();
+        updateRequest.setPlanName("Day 1 - Updated Bali Tour");
+        updateRequest.setStartDate(LocalDateTime.of(2024, 6, 2, 8, 0));
+        updateRequest.setEndDate(LocalDateTime.of(2024, 6, 2, 12, 0));
+        updateRequest.setStartLocation("Surabaya");
+        updateRequest.setEndLocation("Bali");
     }
 
-    @Test
-    void testDeletePlan_IllegalArgumentException() {
-        when(planRestService.deletePlan(testPlanId))
-                .thenThrow(new IllegalArgumentException("Plan not found"));
+    // ==================== CREATE PLAN TESTS ====================
+    @Nested
+    @DisplayName("createPlan Tests")
+    class CreatePlanTests {
 
-        ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
-                planRestController.deletePlan(testPlanId);
+        @Test
+        @DisplayName("Should create plan successfully")
+        void createPlan_Success() {
+            when(planRestService.createPlan(eq(packageId), any(CreatePlanRequestDTO.class)))
+                    .thenReturn(createPlanResponse);
 
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(400, response.getBody().getStatus());
-        assertEquals("Plan not found", response.getBody().getMessage());
-        assertNull(response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
+            ResponseEntity<BaseResponseDTO<CreatePlanResponseDTO>> response = 
+                    planRestController.createPlan(packageId, createRequest);
 
-        verify(planRestService, times(1)).deletePlan(testPlanId);
+            assertNotNull(response);
+            assertEquals(HttpStatus.CREATED, response.getStatusCode());
+            assertEquals(HttpStatus.CREATED.value(), response.getBody().getStatus());
+            assertEquals("Plan created successfully", response.getBody().getMessage());
+            assertEquals(planId, response.getBody().getData().getId());
+            assertEquals("Day 1 - Bali Tour", response.getBody().getData().getPlanName());
+            assertNotNull(response.getBody().getTimestamp());
+
+            verify(planRestService, times(1)).createPlan(eq(packageId), any(CreatePlanRequestDTO.class));
+        }
+
+        @Test
+        @DisplayName("Should return BAD_REQUEST when IllegalArgumentException")
+        void createPlan_BadRequest() {
+            when(planRestService.createPlan(anyString(), any(CreatePlanRequestDTO.class)))
+                    .thenThrow(new IllegalArgumentException("Package not found"));
+
+            ResponseEntity<BaseResponseDTO<CreatePlanResponseDTO>> response = 
+                    planRestController.createPlan(packageId, createRequest);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+            assertEquals(HttpStatus.BAD_REQUEST.value(), response.getBody().getStatus());
+            assertEquals("Package not found", response.getBody().getMessage());
+            assertNull(response.getBody().getData());
+
+            verify(planRestService, times(1)).createPlan(anyString(), any(CreatePlanRequestDTO.class));
+        }
+
+        @Test
+        @DisplayName("Should return INTERNAL_SERVER_ERROR when exception occurs")
+        void createPlan_InternalServerError() {
+            when(planRestService.createPlan(anyString(), any(CreatePlanRequestDTO.class)))
+                    .thenThrow(new RuntimeException("Database error"));
+
+            ResponseEntity<BaseResponseDTO<CreatePlanResponseDTO>> response = 
+                    planRestController.createPlan(packageId, createRequest);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+            assertTrue(response.getBody().getMessage().contains("Failed to create plan"));
+            assertNull(response.getBody().getData());
+
+            verify(planRestService, times(1)).createPlan(anyString(), any(CreatePlanRequestDTO.class));
+        }
     }
 
-    @Test
-    void testDeletePlan_RuntimeException() {
-        when(planRestService.deletePlan(testPlanId))
-                .thenThrow(new RuntimeException("Database error"));
+    // ==================== GET PLANS BY PACKAGE ID TESTS ====================
+    @Nested
+    @DisplayName("getPlansByPackageId Tests")
+    class GetPlansByPackageIdTests {
 
-        ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
-                planRestController.deletePlan(testPlanId);
+        @Test
+        @DisplayName("Should get plans by package ID successfully")
+        void getPlansByPackageId_Success() {
+            List<PlanListResponseDTO> plans = Arrays.asList(planList);
+            when(planRestService.getPlansByPackageId(packageId)).thenReturn(plans);
 
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(500, response.getBody().getStatus());
-        assertTrue(response.getBody().getMessage().contains("Failed to delete plan"));
-        assertNull(response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
+            ResponseEntity<BaseResponseDTO<List<PlanListResponseDTO>>> response = 
+                    planRestController.getPlansByPackageId(packageId);
 
-        verify(planRestService, times(1)).deletePlan(testPlanId);
+            assertNotNull(response);
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals("Successfully retrieved plans for package", response.getBody().getMessage());
+            assertEquals(1, response.getBody().getData().size());
+            assertEquals(planId, response.getBody().getData().get(0).getId());
+
+            verify(planRestService, times(1)).getPlansByPackageId(packageId);
+        }
+
+        @Test
+        @DisplayName("Should return empty list when no plans")
+        void getPlansByPackageId_Empty() {
+            when(planRestService.getPlansByPackageId(packageId)).thenReturn(Arrays.asList());
+
+            ResponseEntity<BaseResponseDTO<List<PlanListResponseDTO>>> response = 
+                    planRestController.getPlansByPackageId(packageId);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertTrue(response.getBody().getData().isEmpty());
+
+            verify(planRestService, times(1)).getPlansByPackageId(packageId);
+        }
+
+        @Test
+        @DisplayName("Should return NOT_FOUND when package not found")
+        void getPlansByPackageId_NotFound() {
+            when(planRestService.getPlansByPackageId("INVALID"))
+                    .thenThrow(new IllegalArgumentException("Package not found"));
+
+            ResponseEntity<BaseResponseDTO<List<PlanListResponseDTO>>> response = 
+                    planRestController.getPlansByPackageId("INVALID");
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+            assertEquals("Package not found", response.getBody().getMessage());
+
+            verify(planRestService, times(1)).getPlansByPackageId("INVALID");
+        }
+
+        @Test
+        @DisplayName("Should return INTERNAL_SERVER_ERROR when exception occurs")
+        void getPlansByPackageId_InternalServerError() {
+            when(planRestService.getPlansByPackageId(anyString()))
+                    .thenThrow(new RuntimeException("Database error"));
+
+            ResponseEntity<BaseResponseDTO<List<PlanListResponseDTO>>> response = 
+                    planRestController.getPlansByPackageId(packageId);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+            assertTrue(response.getBody().getMessage().contains("Failed to retrieve plans"));
+
+            verify(planRestService, times(1)).getPlansByPackageId(packageId);
+        }
     }
 
-    // ===== GET CREATE PLAN FORM TESTS =====
-    
-    @Test
-    void testGetCreatePlanForm_Success() {
-        CreatePlanResponseDTO formData = CreatePlanResponseDTO.builder()
-                .packageId(testPackageId)
-                .build();
+    // ==================== GET PLAN BY ID TESTS ====================
+    @Nested
+    @DisplayName("getPlanById Tests")
+    class GetPlanByIdTests {
 
-        when(planRestService.getCreatePlanForm(testPackageId)).thenReturn(formData);
+        @Test
+        @DisplayName("Should get plan by ID successfully")
+        void getPlanById_Success() {
+            when(planRestService.getPlanById(planId)).thenReturn(planDetail);
 
-        ResponseEntity<BaseResponseDTO<CreatePlanResponseDTO>> response = 
-                planRestController.getCreatePlanForm(testPackageId);
+            ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
+                    planRestController.getPlanById(planId);
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(200, response.getBody().getStatus());
-        assertEquals("Create plan form data retrieved successfully", response.getBody().getMessage());
-        assertEquals(formData, response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
+            assertNotNull(response);
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals("Successfully retrieved plan details", response.getBody().getMessage());
+            assertEquals(planId, response.getBody().getData().getId());
+            assertEquals("Day 1 - Bali Tour", response.getBody().getData().getPlanName());
 
-        verify(planRestService, times(1)).getCreatePlanForm(testPackageId);
+            verify(planRestService, times(1)).getPlanById(planId);
+        }
+
+        @Test
+        @DisplayName("Should return NOT_FOUND when plan not found")
+        void getPlanById_NotFound() {
+            UUID invalidId = UUID.randomUUID();
+            when(planRestService.getPlanById(invalidId))
+                    .thenThrow(new IllegalArgumentException("Plan not found"));
+
+            ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
+                    planRestController.getPlanById(invalidId);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+            assertEquals("Plan not found", response.getBody().getMessage());
+            assertNull(response.getBody().getData());
+
+            verify(planRestService, times(1)).getPlanById(invalidId);
+        }
+
+        @Test
+        @DisplayName("Should return INTERNAL_SERVER_ERROR when exception occurs")
+        void getPlanById_InternalServerError() {
+            when(planRestService.getPlanById(any(UUID.class)))
+                    .thenThrow(new RuntimeException("Database error"));
+
+            ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
+                    planRestController.getPlanById(planId);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+            assertTrue(response.getBody().getMessage().contains("Failed to retrieve plan details"));
+
+            verify(planRestService, times(1)).getPlanById(planId);
+        }
     }
 
-    @Test
-    void testGetCreatePlanForm_IllegalArgumentException() {
-        when(planRestService.getCreatePlanForm(testPackageId))
-                .thenThrow(new IllegalArgumentException("Package not found"));
+    // ==================== GET PLAN FOR EDIT TESTS ====================
+    @Nested
+    @DisplayName("getPlanForEdit Tests")
+    class GetPlanForEditTests {
 
-        ResponseEntity<BaseResponseDTO<CreatePlanResponseDTO>> response = 
-                planRestController.getCreatePlanForm(testPackageId);
+        @Test
+        @DisplayName("Should get plan for edit successfully")
+        void getPlanForEdit_Success() {
+            when(planRestService.getPlanForEdit(planId)).thenReturn(planDetail);
 
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(400, response.getBody().getStatus());
-        assertEquals("Package not found", response.getBody().getMessage());
-        assertNull(response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
+            ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
+                    planRestController.getPlanForEdit(planId);
 
-        verify(planRestService, times(1)).getCreatePlanForm(testPackageId);
+            assertNotNull(response);
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals("Successfully retrieved plan for editing", response.getBody().getMessage());
+            assertEquals(planId, response.getBody().getData().getId());
+
+            verify(planRestService, times(1)).getPlanForEdit(planId);
+        }
+
+        @Test
+        @DisplayName("Should return NOT_FOUND when plan not found")
+        void getPlanForEdit_NotFound() {
+            UUID invalidId = UUID.randomUUID();
+            when(planRestService.getPlanForEdit(invalidId))
+                    .thenThrow(new IllegalArgumentException("Plan not found"));
+
+            ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
+                    planRestController.getPlanForEdit(invalidId);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+            assertEquals("Plan not found", response.getBody().getMessage());
+
+            verify(planRestService, times(1)).getPlanForEdit(invalidId);
+        }
+
+        @Test
+        @DisplayName("Should return INTERNAL_SERVER_ERROR when exception occurs")
+        void getPlanForEdit_InternalServerError() {
+            when(planRestService.getPlanForEdit(any(UUID.class)))
+                    .thenThrow(new RuntimeException("Database error"));
+
+            ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
+                    planRestController.getPlanForEdit(planId);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+            assertTrue(response.getBody().getMessage().contains("Failed to retrieve plan"));
+
+            verify(planRestService, times(1)).getPlanForEdit(planId);
+        }
     }
 
-    @Test
-    void testGetCreatePlanForm_RuntimeException() {
-        when(planRestService.getCreatePlanForm(testPackageId))
-                .thenThrow(new RuntimeException("Server error"));
+    // ==================== UPDATE PLAN TESTS ====================
+    @Nested
+    @DisplayName("updatePlan Tests")
+    class UpdatePlanTests {
 
-        ResponseEntity<BaseResponseDTO<CreatePlanResponseDTO>> response = 
-                planRestController.getCreatePlanForm(testPackageId);
+        @Test
+        @DisplayName("Should update plan successfully")
+        void updatePlan_Success() {
+            PlanDetailResponseDTO updatedPlan = PlanDetailResponseDTO.builder()
+                    .id(planId)
+                    .planName("Day 1 - Updated Bali Tour")
+                    .startLocation("Surabaya")
+                    .endLocation("Bali")
+                    .build();
+            when(planRestService.updatePlan(eq(planId), any(UpdatePlanRequestDTO.class)))
+                    .thenReturn(updatedPlan);
 
-        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(500, response.getBody().getStatus());
-        assertTrue(response.getBody().getMessage().contains("Failed to get create plan form"));
-        assertNull(response.getBody().getData());
-        assertNotNull(response.getBody().getTimestamp());
+            ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
+                    planRestController.updatePlan(planId, updateRequest);
 
-        verify(planRestService, times(1)).getCreatePlanForm(testPackageId);
+            assertNotNull(response);
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals("Plan updated successfully", response.getBody().getMessage());
+            assertEquals("Day 1 - Updated Bali Tour", response.getBody().getData().getPlanName());
+
+            verify(planRestService, times(1)).updatePlan(eq(planId), any(UpdatePlanRequestDTO.class));
+        }
+
+        @Test
+        @DisplayName("Should return BAD_REQUEST when IllegalArgumentException")
+        void updatePlan_BadRequest() {
+            when(planRestService.updatePlan(any(UUID.class), any(UpdatePlanRequestDTO.class)))
+                    .thenThrow(new IllegalArgumentException("Invalid plan data"));
+
+            ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
+                    planRestController.updatePlan(planId, updateRequest);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+            assertEquals("Invalid plan data", response.getBody().getMessage());
+
+            verify(planRestService, times(1)).updatePlan(any(UUID.class), any(UpdatePlanRequestDTO.class));
+        }
+
+        @Test
+        @DisplayName("Should return INTERNAL_SERVER_ERROR when exception occurs")
+        void updatePlan_InternalServerError() {
+            when(planRestService.updatePlan(any(UUID.class), any(UpdatePlanRequestDTO.class)))
+                    .thenThrow(new RuntimeException("Database error"));
+
+            ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
+                    planRestController.updatePlan(planId, updateRequest);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+            assertTrue(response.getBody().getMessage().contains("Failed to update plan"));
+
+            verify(planRestService, times(1)).updatePlan(any(UUID.class), any(UpdatePlanRequestDTO.class));
+        }
+    }
+
+    // ==================== DELETE PLAN TESTS ====================
+    @Nested
+    @DisplayName("deletePlan Tests")
+    class DeletePlanTests {
+
+        @Test
+        @DisplayName("Should delete plan successfully")
+        void deletePlan_Success() {
+            when(planRestService.deletePlan(planId)).thenReturn(planDetail);
+
+            ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
+                    planRestController.deletePlan(planId);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals("Plan deleted successfully", response.getBody().getMessage());
+            assertEquals(planId, response.getBody().getData().getId());
+
+            verify(planRestService, times(1)).deletePlan(planId);
+        }
+
+        @Test
+        @DisplayName("Should return BAD_REQUEST when IllegalArgumentException")
+        void deletePlan_BadRequest() {
+            UUID invalidId = UUID.randomUUID();
+            when(planRestService.deletePlan(invalidId))
+                    .thenThrow(new IllegalArgumentException("Plan not found"));
+
+            ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
+                    planRestController.deletePlan(invalidId);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+            assertEquals("Plan not found", response.getBody().getMessage());
+
+            verify(planRestService, times(1)).deletePlan(invalidId);
+        }
+
+        @Test
+        @DisplayName("Should return INTERNAL_SERVER_ERROR when exception occurs")
+        void deletePlan_InternalServerError() {
+            when(planRestService.deletePlan(any(UUID.class)))
+                    .thenThrow(new RuntimeException("Database error"));
+
+            ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> response = 
+                    planRestController.deletePlan(planId);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+            assertTrue(response.getBody().getMessage().contains("Failed to delete plan"));
+
+            verify(planRestService, times(1)).deletePlan(planId);
+        }
+    }
+
+    // ==================== GET CREATE PLAN FORM TESTS ====================
+    @Nested
+    @DisplayName("getCreatePlanForm Tests")
+    class GetCreatePlanFormTests {
+
+        @Test
+        @DisplayName("Should get create plan form successfully")
+        void getCreatePlanForm_Success() {
+            when(planRestService.getCreatePlanForm(packageId)).thenReturn(createPlanResponse);
+
+            ResponseEntity<BaseResponseDTO<CreatePlanResponseDTO>> response = 
+                    planRestController.getCreatePlanForm(packageId);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals("Create plan form data retrieved successfully", response.getBody().getMessage());
+            assertEquals(packageId, response.getBody().getData().getPackageId());
+
+            verify(planRestService, times(1)).getCreatePlanForm(packageId);
+        }
+
+        @Test
+        @DisplayName("Should return BAD_REQUEST when package not found")
+        void getCreatePlanForm_BadRequest() {
+            when(planRestService.getCreatePlanForm("INVALID"))
+                    .thenThrow(new IllegalArgumentException("Package not found or not in Pending status"));
+
+            ResponseEntity<BaseResponseDTO<CreatePlanResponseDTO>> response = 
+                    planRestController.getCreatePlanForm("INVALID");
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+            assertEquals("Package not found or not in Pending status", response.getBody().getMessage());
+
+            verify(planRestService, times(1)).getCreatePlanForm("INVALID");
+        }
+
+        @Test
+        @DisplayName("Should return INTERNAL_SERVER_ERROR when exception occurs")
+        void getCreatePlanForm_InternalServerError() {
+            when(planRestService.getCreatePlanForm(anyString()))
+                    .thenThrow(new RuntimeException("Database error"));
+
+            ResponseEntity<BaseResponseDTO<CreatePlanResponseDTO>> response = 
+                    planRestController.getCreatePlanForm(packageId);
+
+            assertNotNull(response);
+            assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+            assertTrue(response.getBody().getMessage().contains("Failed to get create plan form"));
+
+            verify(planRestService, times(1)).getCreatePlanForm(packageId);
+        }
     }
 }

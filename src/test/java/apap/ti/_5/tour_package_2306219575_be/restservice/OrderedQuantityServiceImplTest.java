@@ -1,1076 +1,1318 @@
 package apap.ti._5.tour_package_2306219575_be.restservice;
 
-import apap.ti._5.tour_package_2306219575_be.model.Activity;
-import apap.ti._5.tour_package_2306219575_be.model.OrderedQuantity;
+import apap.ti._5.tour_package_2306219575_be.model.*;
 import apap.ti._5.tour_package_2306219575_be.model.Package;
-import apap.ti._5.tour_package_2306219575_be.model.Plan;
-import apap.ti._5.tour_package_2306219575_be.repository.ActivityDb;
-import apap.ti._5.tour_package_2306219575_be.repository.OrderedQuantityDb;
-import apap.ti._5.tour_package_2306219575_be.repository.PackageDb;
-import apap.ti._5.tour_package_2306219575_be.repository.PlanDb;
+import apap.ti._5.tour_package_2306219575_be.repository.*;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.orderedactivity.CreateOrderedQuantityRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.orderedactivity.UpdateOrderedQuantityRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.orderedquantity.OrderedQuantityResponseDTO;
+import apap.ti._5.tour_package_2306219575_be.security.jwt.JwtUserDetails;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
+import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.LocalDateTime;
 import java.util.*;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-public class OrderedQuantityServiceImplTest {
+class OrderedQuantityServiceImplTest {
 
-    @Mock
-    private OrderedQuantityDb orderedQuantityDb;
-
-    @Mock
-    private PlanDb planDb;
-
-    @Mock
-    private ActivityDb activityDb;
-
-    @Mock
-    private PackageDb packageDb;
+    @Mock private OrderedQuantityDb orderedQuantityDb;
+    @Mock private PlanDb planDb;
+    @Mock private ActivityDb activityDb;
+    @Mock private PackageDb packageDb;
+    @Mock private Authentication authentication;
+    @Mock private SecurityContext securityContext;
 
     @InjectMocks
-    private OrderedQuantityRestServiceImpl orderedQuantityService;
+    private OrderedQuantityRestServiceImpl orderedQuantityRestService;
 
-    private Package testPackage;
-    private Plan testPlan;
-    private Activity testActivity;
-    private OrderedQuantity testOrderedQuantity;
-    private CreateOrderedQuantityRequestDTO validCreateDTO;
-    private UpdateOrderedQuantityRequestDTO validUpdateDTO;
+    private UUID testCustomerId;
+    private UUID testVendorId;
+    private JwtUserDetails customerUserDetails;
+    private JwtUserDetails vendorUserDetails;
+    private JwtUserDetails superadminUserDetails;
+    
+    private LocalDateTime baseStartDate;
+    private LocalDateTime baseEndDate;
 
     @BeforeEach
     void setUp() {
-        // Setup test Package (Pending status)
-        testPackage = Package.builder()
-                .id("PKG-001")
-                .packageName("Test Package")
-                .userId("user123")
-                .quota(10)
-                .startDate(LocalDateTime.of(2024, 1, 1, 0, 0))
-                .endDate(LocalDateTime.of(2024, 1, 10, 0, 0))
-                .price(0L)
-                .status("Pending")
-                .build();
+        testCustomerId = UUID.randomUUID();
+        testVendorId = UUID.randomUUID();
+        
+        baseStartDate = LocalDateTime.now().plusDays(1).withNano(0);
+        baseEndDate = LocalDateTime.now().plusDays(10).withNano(0);
 
-        // Setup test Plan
-        testPlan = Plan.builder()
+        customerUserDetails = new JwtUserDetails(testCustomerId, "customer", "customer@test.com", "Customer Name", "Customer");
+        vendorUserDetails = new JwtUserDetails(testVendorId, "vendor", "vendor@test.com", "Vendor Name", "Tour Package Vendor");
+        superadminUserDetails = new JwtUserDetails(UUID.randomUUID(), "admin", "admin@test.com", "Admin Name", "Superadmin");
+    }
+
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
+    }
+
+    private void mockSecurityContext(JwtUserDetails userDetails) {
+        lenient().when(securityContext.getAuthentication()).thenReturn(authentication);
+        lenient().when(authentication.getPrincipal()).thenReturn(userDetails);
+        SecurityContextHolder.setContext(securityContext);
+    }
+
+    private Package createTestPackage(String id, String userId, String status, Integer quota) {
+        Package pkg = new Package();
+        pkg.setId(id);
+        pkg.setUserId(userId);
+        pkg.setStatus(status);
+        pkg.setQuota(quota);
+        pkg.setPrice(0L);
+        pkg.setPackageName("Test Package");
+        pkg.setStartDate(baseStartDate);
+        pkg.setEndDate(baseEndDate);
+        pkg.setListPlan(new ArrayList<>());
+        return pkg;
+    }
+
+    private Plan createTestPlan(Package pkg, String status) {
+        Plan plan = new Plan();
+        plan.setId(UUID.randomUUID());
+        plan.setPackageEntity(pkg);
+        plan.setPlanName("Test Plan");
+        plan.setActivityType("Tour");
+        plan.setStartDate(baseStartDate);
+        plan.setEndDate(baseEndDate);
+        plan.setStartLocation("Jakarta");
+        plan.setEndLocation("Bandung");
+        plan.setStatus(status);
+        plan.setPrice(0L);
+        plan.setOrderedQuantities(new ArrayList<>());
+        return plan;
+    }
+
+    private Activity createTestActivity(String activityType, String startLocation, String endLocation) {
+        Activity activity = new Activity();
+        activity.setId("ACT-001");
+        activity.setActivityName("Test Activity");
+        activity.setActivityType(activityType);
+        activity.setStartDate(baseStartDate);
+        activity.setEndDate(baseEndDate);
+        activity.setStartLocation(startLocation);
+        activity.setEndLocation(endLocation);
+        activity.setCapacity(100);
+        activity.setPrice(50000L);
+        activity.setIsDeleted(false);
+        return activity;
+    }
+
+    private OrderedQuantity createTestOrderedQuantity(Plan plan, Activity activity, Integer orderedQuota) {
+        return OrderedQuantity.builder()
                 .id(UUID.randomUUID())
-                .packageEntity(testPackage)
-                .planName("Test Plan")
-                .activityType("Akomodasi")
-                .price(0L)
-                .startDate(LocalDateTime.of(2024, 1, 2, 0, 0))
-                .endDate(LocalDateTime.of(2024, 1, 8, 0, 0))
-                .startLocation("Jakarta")
-                .endLocation("Bandung")
-                .status("Unfulfilled")
-                .build();
-
-        // Setup test Activity
-        testActivity = Activity.builder()
-                .id("ACT-001")
-                .activityName("Hotel Stay")
-                .activityItem("Room")
-                .capacity(20)
-                .price(500000L)
-                .activityType("Akomodasi")
-                .startDate(LocalDateTime.of(2024, 1, 3, 0, 0))
-                .endDate(LocalDateTime.of(2024, 1, 7, 0, 0))
-                .startLocation("Jakarta")
-                .endLocation("Bandung")
-                .build();
-
-        // Setup test OrderedQuantity
-        testOrderedQuantity = OrderedQuantity.builder()
-                .id(UUID.randomUUID())
-                .plan(testPlan)
-                .activity(testActivity)
-                .orderedQuota(5)
-                .quota(20)
-                .price(500000L)
-                .startDate(testActivity.getStartDate())
-                .endDate(testActivity.getEndDate())
+                .plan(plan)
+                .activity(activity)
+                .orderedQuota(orderedQuota)
+                .quota(activity.getCapacity())
+                .price(activity.getPrice())
+                .startDate(activity.getStartDate())
+                .endDate(activity.getEndDate())
                 .deleted(false)
                 .build();
-
-        // Setup valid CreateOrderedQuantityRequestDTO
-        validCreateDTO = new CreateOrderedQuantityRequestDTO();
-        validCreateDTO.setPlanId(testPlan.getId());
-        validCreateDTO.setActivityId(testActivity.getId());
-        validCreateDTO.setOrderedQuota(5);
-
-        // Setup valid UpdateOrderedQuantityRequestDTO
-        validUpdateDTO = new UpdateOrderedQuantityRequestDTO();
-        validUpdateDTO.setOrderedQuota(8);
     }
 
-    // ============================================
-    // Tests for addOrderedQuantityToPlan
-    // ============================================
+    // ==================== ADD ORDERED QUANTITY TO PLAN TESTS ====================
+    @Nested
+    @DisplayName("addOrderedQuantityToPlan Tests")
+    class AddOrderedQuantityToPlanTests {
 
-    @Test
-    void testAddOrderedQuantityToPlan_Success() {
-        // Arrange
-        when(planDb.findByIdNotDeleted(testPlan.getId())).thenReturn(Optional.of(testPlan));
-        when(activityDb.findById(testActivity.getId())).thenReturn(Optional.of(testActivity));
-        when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(testPlan.getId())).thenReturn(0);
-        when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(invocation -> {
-            OrderedQuantity oq = invocation.getArgument(0);
-            oq.setId(UUID.randomUUID());
-            return oq;
-        });
-        when(planDb.save(any(Plan.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(planDb.findByPackageIdNotDeleted(testPackage.getId())).thenReturn(Collections.singletonList(testPlan));
-        when(packageDb.save(any(Package.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        @Test
+        @DisplayName("Should add ordered quantity successfully")
+        void addOrderedQuantityToPlan_Success() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
 
-        // Act
-        OrderedQuantityResponseDTO result = orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
+            CreateOrderedQuantityRequestDTO request = new CreateOrderedQuantityRequestDTO();
+            request.setPlanId(plan.getId());
+            request.setActivityId("ACT-001");
+            request.setOrderedQuota(10);
 
-        // Assert
-        assertNotNull(result);
-        assertEquals(testActivity.getId(), result.getActivityId());
-        assertEquals(testActivity.getActivityName(), result.getActivityName());
-        assertEquals(5, result.getOrderedQuota());
-        assertEquals(2500000L, result.getTotal()); // 500000 * 5
-        assertFalse(result.getDeleted());
+            when(planDb.findByIdNotDeleted(plan.getId())).thenReturn(Optional.of(plan));
+            when(activityDb.findById("ACT-001")).thenReturn(Optional.of(activity));
+            when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId())).thenReturn(0);
+            when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(inv -> {
+                OrderedQuantity oq = inv.getArgument(0);
+                oq.setId(UUID.randomUUID());
+                return oq;
+            });
+            when(planDb.save(any(Plan.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.findByPackageIdNotDeleted("PKG-001")).thenReturn(List.of(plan));
+            when(packageDb.save(any(Package.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        // Verify plan price updated
-        assertEquals(2500000L, testPlan.getPrice());
+            OrderedQuantityResponseDTO result = orderedQuantityRestService.addOrderedQuantityToPlan(request);
 
-        // Verify mocks
-        verify(orderedQuantityDb).save(any(OrderedQuantity.class));
-        verify(planDb).save(testPlan);
-        verify(packageDb).save(testPackage);
+            assertNotNull(result);
+            assertEquals(10, result.getOrderedQuota());
+            assertEquals(50000L, result.getPrice());
+            assertEquals(500000L, result.getTotal()); // 50000 * 10
+            assertFalse(result.getDeleted());
+            verify(orderedQuantityDb).save(any(OrderedQuantity.class));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when planId is null")
+        void addOrderedQuantityToPlan_NullPlanId_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+
+            CreateOrderedQuantityRequestDTO request = new CreateOrderedQuantityRequestDTO();
+            request.setPlanId(null);
+            request.setActivityId("ACT-001");
+            request.setOrderedQuota(10);
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.addOrderedQuantityToPlan(request));
+            assertTrue(ex.getMessage().contains("Plan ID is required"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when activityId is null")
+        void addOrderedQuantityToPlan_NullActivityId_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+
+            CreateOrderedQuantityRequestDTO request = new CreateOrderedQuantityRequestDTO();
+            request.setPlanId(UUID.randomUUID());
+            request.setActivityId(null);
+            request.setOrderedQuota(10);
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.addOrderedQuantityToPlan(request));
+            assertTrue(ex.getMessage().contains("Activity ID is required"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when orderedQuota is null")
+        void addOrderedQuantityToPlan_NullOrderedQuota_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+
+            CreateOrderedQuantityRequestDTO request = new CreateOrderedQuantityRequestDTO();
+            request.setPlanId(UUID.randomUUID());
+            request.setActivityId("ACT-001");
+            request.setOrderedQuota(null);
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.addOrderedQuantityToPlan(request));
+            assertTrue(ex.getMessage().contains("Ordered quota must be greater than or equal to 0"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when orderedQuota is negative")
+        void addOrderedQuantityToPlan_NegativeOrderedQuota_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+
+            CreateOrderedQuantityRequestDTO request = new CreateOrderedQuantityRequestDTO();
+            request.setPlanId(UUID.randomUUID());
+            request.setActivityId("ACT-001");
+            request.setOrderedQuota(-5);
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.addOrderedQuantityToPlan(request));
+            assertTrue(ex.getMessage().contains("Ordered quota must be greater than or equal to 0"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when plan not found")
+        void addOrderedQuantityToPlan_PlanNotFound_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            UUID planId = UUID.randomUUID();
+
+            CreateOrderedQuantityRequestDTO request = new CreateOrderedQuantityRequestDTO();
+            request.setPlanId(planId);
+            request.setActivityId("ACT-001");
+            request.setOrderedQuota(10);
+
+            when(planDb.findByIdNotDeleted(planId)).thenReturn(Optional.empty());
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.addOrderedQuantityToPlan(request));
+            assertTrue(ex.getMessage().contains("Plan not found"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when Customer accesses other's package")
+        void addOrderedQuantityToPlan_CustomerAccessOthersPackage_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", "other-user-id", "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+
+            CreateOrderedQuantityRequestDTO request = new CreateOrderedQuantityRequestDTO();
+            request.setPlanId(plan.getId());
+            request.setActivityId("ACT-001");
+            request.setOrderedQuota(10);
+
+            when(planDb.findByIdNotDeleted(plan.getId())).thenReturn(Optional.of(plan));
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.addOrderedQuantityToPlan(request));
+            assertTrue(ex.getMessage().contains("not authorized"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when package status is not Pending")
+        void addOrderedQuantityToPlan_PackageNotPending_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Processed", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+
+            CreateOrderedQuantityRequestDTO request = new CreateOrderedQuantityRequestDTO();
+            request.setPlanId(plan.getId());
+            request.setActivityId("ACT-001");
+            request.setOrderedQuota(10);
+
+            when(planDb.findByIdNotDeleted(plan.getId())).thenReturn(Optional.of(plan));
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.addOrderedQuantityToPlan(request));
+            assertTrue(ex.getMessage().contains("Pending"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when activity not found")
+        void addOrderedQuantityToPlan_ActivityNotFound_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+
+            CreateOrderedQuantityRequestDTO request = new CreateOrderedQuantityRequestDTO();
+            request.setPlanId(plan.getId());
+            request.setActivityId("ACT-999");
+            request.setOrderedQuota(10);
+
+            when(planDb.findByIdNotDeleted(plan.getId())).thenReturn(Optional.of(plan));
+            when(activityDb.findById("ACT-999")).thenReturn(Optional.empty());
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.addOrderedQuantityToPlan(request));
+            assertTrue(ex.getMessage().contains("Activity not found"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when activity is deleted")
+        void addOrderedQuantityToPlan_DeletedActivity_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            activity.setIsDeleted(true);
+
+            CreateOrderedQuantityRequestDTO request = new CreateOrderedQuantityRequestDTO();
+            request.setPlanId(plan.getId());
+            request.setActivityId("ACT-001");
+            request.setOrderedQuota(10);
+
+            when(planDb.findByIdNotDeleted(plan.getId())).thenReturn(Optional.of(plan));
+            when(activityDb.findById("ACT-001")).thenReturn(Optional.of(activity));
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.addOrderedQuantityToPlan(request));
+            assertTrue(ex.getMessage().contains("deleted activity"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when activity type mismatch")
+        void addOrderedQuantityToPlan_ActivityTypeMismatch_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            plan.setActivityType("Tour");
+            Activity activity = createTestActivity("Flight", "Jakarta", "Bandung");
+
+            CreateOrderedQuantityRequestDTO request = new CreateOrderedQuantityRequestDTO();
+            request.setPlanId(plan.getId());
+            request.setActivityId("ACT-001");
+            request.setOrderedQuota(10);
+
+            when(planDb.findByIdNotDeleted(plan.getId())).thenReturn(Optional.of(plan));
+            when(activityDb.findById("ACT-001")).thenReturn(Optional.of(activity));
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.addOrderedQuantityToPlan(request));
+            assertTrue(ex.getMessage().contains("Activity type mismatch"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when activity startDate before plan startDate")
+        void addOrderedQuantityToPlan_ActivityStartDateBeforePlanStartDate_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            plan.setStartDate(baseStartDate.plusDays(2));
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            activity.setStartDate(baseStartDate); // Before plan
+
+            CreateOrderedQuantityRequestDTO request = new CreateOrderedQuantityRequestDTO();
+            request.setPlanId(plan.getId());
+            request.setActivityId("ACT-001");
+            request.setOrderedQuota(10);
+
+            when(planDb.findByIdNotDeleted(plan.getId())).thenReturn(Optional.of(plan));
+            when(activityDb.findById("ACT-001")).thenReturn(Optional.of(activity));
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.addOrderedQuantityToPlan(request));
+            assertTrue(ex.getMessage().contains("Activity start date cannot be before plan start date"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when activity endDate after plan endDate")
+        void addOrderedQuantityToPlan_ActivityEndDateAfterPlanEndDate_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            plan.setEndDate(baseEndDate.minusDays(2));
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            activity.setEndDate(baseEndDate); // After plan
+
+            CreateOrderedQuantityRequestDTO request = new CreateOrderedQuantityRequestDTO();
+            request.setPlanId(plan.getId());
+            request.setActivityId("ACT-001");
+            request.setOrderedQuota(10);
+
+            when(planDb.findByIdNotDeleted(plan.getId())).thenReturn(Optional.of(plan));
+            when(activityDb.findById("ACT-001")).thenReturn(Optional.of(activity));
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.addOrderedQuantityToPlan(request));
+            assertTrue(ex.getMessage().contains("Activity end date cannot be after plan end date"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when start location mismatch")
+        void addOrderedQuantityToPlan_StartLocationMismatch_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            plan.setStartLocation("Jakarta");
+            Activity activity = createTestActivity("Tour", "Surabaya", "Bandung");
+
+            CreateOrderedQuantityRequestDTO request = new CreateOrderedQuantityRequestDTO();
+            request.setPlanId(plan.getId());
+            request.setActivityId("ACT-001");
+            request.setOrderedQuota(10);
+
+            when(planDb.findByIdNotDeleted(plan.getId())).thenReturn(Optional.of(plan));
+            when(activityDb.findById("ACT-001")).thenReturn(Optional.of(activity));
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.addOrderedQuantityToPlan(request));
+            assertTrue(ex.getMessage().contains("Start location mismatch"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when end location mismatch")
+        void addOrderedQuantityToPlan_EndLocationMismatch_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            plan.setEndLocation("Bandung");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Surabaya");
+
+            CreateOrderedQuantityRequestDTO request = new CreateOrderedQuantityRequestDTO();
+            request.setPlanId(plan.getId());
+            request.setActivityId("ACT-001");
+            request.setOrderedQuota(10);
+
+            when(planDb.findByIdNotDeleted(plan.getId())).thenReturn(Optional.of(plan));
+            when(activityDb.findById("ACT-001")).thenReturn(Optional.of(activity));
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.addOrderedQuantityToPlan(request));
+            assertTrue(ex.getMessage().contains("End location mismatch"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when ordered quota exceeds activity capacity")
+        void addOrderedQuantityToPlan_ExceedsActivityCapacity_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            activity.setCapacity(50);
+
+            CreateOrderedQuantityRequestDTO request = new CreateOrderedQuantityRequestDTO();
+            request.setPlanId(plan.getId());
+            request.setActivityId("ACT-001");
+            request.setOrderedQuota(100); // Exceeds capacity
+
+            when(planDb.findByIdNotDeleted(plan.getId())).thenReturn(Optional.of(plan));
+            when(activityDb.findById("ACT-001")).thenReturn(Optional.of(activity));
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.addOrderedQuantityToPlan(request));
+            assertTrue(ex.getMessage().contains("exceeds activity capacity"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when total ordered quota exceeds package quota")
+        void addOrderedQuantityToPlan_ExceedsPackageQuota_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 50);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+
+            CreateOrderedQuantityRequestDTO request = new CreateOrderedQuantityRequestDTO();
+            request.setPlanId(plan.getId());
+            request.setActivityId("ACT-001");
+            request.setOrderedQuota(30);
+
+            when(planDb.findByIdNotDeleted(plan.getId())).thenReturn(Optional.of(plan));
+            when(activityDb.findById("ACT-001")).thenReturn(Optional.of(activity));
+            when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId())).thenReturn(30); // Already 30
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.addOrderedQuantityToPlan(request));
+            assertTrue(ex.getMessage().contains("exceed package quota"));
+        }
+
+        @Test
+        @DisplayName("Should update plan status to Fulfilled when total equals package quota")
+        void addOrderedQuantityToPlan_PlanBecomesFulfilled() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 50);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+
+            CreateOrderedQuantityRequestDTO request = new CreateOrderedQuantityRequestDTO();
+            request.setPlanId(plan.getId());
+            request.setActivityId("ACT-001");
+            request.setOrderedQuota(50); // Exactly package quota
+
+            when(planDb.findByIdNotDeleted(plan.getId())).thenReturn(Optional.of(plan));
+            when(activityDb.findById("ACT-001")).thenReturn(Optional.of(activity));
+            when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId()))
+                    .thenReturn(0)  // First call: before add
+                    .thenReturn(50); // After add
+            when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(inv -> {
+                OrderedQuantity oq = inv.getArgument(0);
+                oq.setId(UUID.randomUUID());
+                return oq;
+            });
+            when(planDb.save(any(Plan.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.findByPackageIdNotDeleted("PKG-001")).thenReturn(List.of(plan));
+            when(packageDb.save(any(Package.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            OrderedQuantityResponseDTO result = orderedQuantityRestService.addOrderedQuantityToPlan(request);
+
+            assertNotNull(result);
+            verify(planDb).save(argThat(savedPlan -> "Fulfilled".equals(savedPlan.getStatus())));
+        }
+
+        @Test
+        @DisplayName("Should allow Vendor to add ordered quantity to any package")
+        void addOrderedQuantityToPlan_AsVendor_Success() {
+            mockSecurityContext(vendorUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+
+            CreateOrderedQuantityRequestDTO request = new CreateOrderedQuantityRequestDTO();
+            request.setPlanId(plan.getId());
+            request.setActivityId("ACT-001");
+            request.setOrderedQuota(10);
+
+            when(planDb.findByIdNotDeleted(plan.getId())).thenReturn(Optional.of(plan));
+            when(activityDb.findById("ACT-001")).thenReturn(Optional.of(activity));
+            when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId())).thenReturn(0);
+            when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(inv -> {
+                OrderedQuantity oq = inv.getArgument(0);
+                oq.setId(UUID.randomUUID());
+                return oq;
+            });
+            when(planDb.save(any(Plan.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.findByPackageIdNotDeleted("PKG-001")).thenReturn(List.of(plan));
+            when(packageDb.save(any(Package.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            OrderedQuantityResponseDTO result = orderedQuantityRestService.addOrderedQuantityToPlan(request);
+
+            assertNotNull(result);
+        }
+
+        @Test
+        @DisplayName("Should throw exception when package is null in plan")
+        void addOrderedQuantityToPlan_NullPackage_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            Plan plan = createTestPlan(null, "Unfulfilled"); // Package is null
+            plan.setPackageEntity(null);
+
+            CreateOrderedQuantityRequestDTO request = new CreateOrderedQuantityRequestDTO();
+            request.setPlanId(plan.getId());
+            request.setActivityId("ACT-001");
+            request.setOrderedQuota(10);
+
+            when(planDb.findByIdNotDeleted(plan.getId())).thenReturn(Optional.of(plan));
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.addOrderedQuantityToPlan(request));
+            assertTrue(ex.getMessage().contains("Package not found"));
+        }
     }
 
-    @Test
-    void testAddOrderedQuantityToPlan_NullPlanId() {
-        // Arrange
-        validCreateDTO.setPlanId(null);
+    // ==================== GET ORDERED ACTIVITIES BY PLAN TESTS ====================
+    @Nested
+    @DisplayName("getOrderedActivitiesByPlan Tests")
+    class GetOrderedActivitiesByPlanTests {
 
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-        });
+        @Test
+        @DisplayName("Should get ordered activities successfully")
+        void getOrderedActivitiesByPlan_Success() {
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 10);
 
-        assertEquals("Plan ID cannot be null", exception.getMessage());
+            when(planDb.findByIdNotDeleted(plan.getId())).thenReturn(Optional.of(plan));
+            when(orderedQuantityDb.findByPlanIdNotDeleted(plan.getId())).thenReturn(List.of(oq));
+
+            List<OrderedQuantityResponseDTO> result = orderedQuantityRestService.getOrderedActivitiesByPlan(plan.getId());
+
+            assertNotNull(result);
+            assertEquals(1, result.size());
+            assertEquals(10, result.get(0).getOrderedQuota());
+            assertEquals(500000L, result.get(0).getTotal()); // 50000 * 10
+        }
+
+        @Test
+        @DisplayName("Should return empty list when no ordered activities")
+        void getOrderedActivitiesByPlan_EmptyList() {
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+
+            when(planDb.findByIdNotDeleted(plan.getId())).thenReturn(Optional.of(plan));
+            when(orderedQuantityDb.findByPlanIdNotDeleted(plan.getId())).thenReturn(Collections.emptyList());
+
+            List<OrderedQuantityResponseDTO> result = orderedQuantityRestService.getOrderedActivitiesByPlan(plan.getId());
+
+            assertNotNull(result);
+            assertTrue(result.isEmpty());
+        }
+
+        @Test
+        @DisplayName("Should throw exception when plan not found")
+        void getOrderedActivitiesByPlan_PlanNotFound_ThrowsException() {
+            UUID planId = UUID.randomUUID();
+
+            when(planDb.findByIdNotDeleted(planId)).thenReturn(Optional.empty());
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.getOrderedActivitiesByPlan(planId));
+            assertTrue(ex.getMessage().contains("Plan not found"));
+        }
+
+        @Test
+        @DisplayName("Should return multiple ordered activities")
+        void getOrderedActivitiesByPlan_MultipleActivities() {
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            
+            Activity activity1 = createTestActivity("Tour", "Jakarta", "Bandung");
+            activity1.setId("ACT-001");
+            Activity activity2 = createTestActivity("Tour", "Jakarta", "Bandung");
+            activity2.setId("ACT-002");
+            
+            OrderedQuantity oq1 = createTestOrderedQuantity(plan, activity1, 10);
+            OrderedQuantity oq2 = createTestOrderedQuantity(plan, activity2, 20);
+
+            when(planDb.findByIdNotDeleted(plan.getId())).thenReturn(Optional.of(plan));
+            when(orderedQuantityDb.findByPlanIdNotDeleted(plan.getId())).thenReturn(Arrays.asList(oq1, oq2));
+
+            List<OrderedQuantityResponseDTO> result = orderedQuantityRestService.getOrderedActivitiesByPlan(plan.getId());
+
+            assertNotNull(result);
+            assertEquals(2, result.size());
+        }
     }
 
-    @Test
-    void testAddOrderedQuantityToPlan_NullActivityId() {
-        // Arrange
-        validCreateDTO.setActivityId(null);
+    // ==================== GET ORDERED QUANTITY BY ID TESTS ====================
+    @Nested
+    @DisplayName("getOrderedQuantityById Tests")
+    class GetOrderedQuantityByIdTests {
 
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-        });
+        @Test
+        @DisplayName("Should get ordered quantity by id successfully")
+        void getOrderedQuantityById_Success() {
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 10);
 
-        assertEquals("Activity ID cannot be null", exception.getMessage());
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+
+            OrderedQuantityResponseDTO result = orderedQuantityRestService.getOrderedQuantityById(oq.getId());
+
+            assertNotNull(result);
+            assertEquals(oq.getId(), result.getId());
+            assertEquals(10, result.getOrderedQuota());
+            assertEquals("ACT-001", result.getActivityId());
+            assertEquals("Test Activity", result.getActivityName());
+        }
+
+        @Test
+        @DisplayName("Should throw exception when ordered quantity not found")
+        void getOrderedQuantityById_NotFound_ThrowsException() {
+            UUID oqId = UUID.randomUUID();
+
+            when(orderedQuantityDb.findByIdNotDeleted(oqId)).thenReturn(Optional.empty());
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.getOrderedQuantityById(oqId));
+            assertTrue(ex.getMessage().contains("Ordered quantity not found"));
+        }
+    }
+    // ...existing code...
+
+    // ==================== UPDATE ORDERED QUANTITY TESTS ====================
+    @Nested
+    @DisplayName("updateOrderedQuantity Tests")
+    class UpdateOrderedQuantityTests {
+
+        @Test
+        @DisplayName("Should update ordered quantity successfully")
+        void updateOrderedQuantity_Success() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 10);
+
+            UpdateOrderedQuantityRequestDTO request = new UpdateOrderedQuantityRequestDTO();
+            request.setOrderedQuota(20);
+
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+            when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId())).thenReturn(10);
+            when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.save(any(Plan.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.findByPackageIdNotDeleted("PKG-001")).thenReturn(List.of(plan));
+            when(packageDb.save(any(Package.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            OrderedQuantityResponseDTO result = orderedQuantityRestService.updateOrderedQuantity(oq.getId(), request);
+
+            assertNotNull(result);
+            assertEquals(20, result.getOrderedQuota());
+            assertEquals(1000000L, result.getTotal()); // 50000 * 20
+        }
+
+        @Test
+        @DisplayName("Should throw exception when ordered quantity not found")
+        void updateOrderedQuantity_NotFound_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            UUID oqId = UUID.randomUUID();
+
+            UpdateOrderedQuantityRequestDTO request = new UpdateOrderedQuantityRequestDTO();
+            request.setOrderedQuota(20);
+
+            when(orderedQuantityDb.findByIdNotDeleted(oqId)).thenReturn(Optional.empty());
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.updateOrderedQuantity(oqId, request));
+            assertTrue(ex.getMessage().contains("Ordered quantity not found"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when Customer updates other's package")
+        void updateOrderedQuantity_CustomerAccessOthersPackage_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", "other-user-id", "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 10);
+
+            UpdateOrderedQuantityRequestDTO request = new UpdateOrderedQuantityRequestDTO();
+            request.setOrderedQuota(20);
+
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.updateOrderedQuantity(oq.getId(), request));
+            assertTrue(ex.getMessage().contains("not authorized"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when package status is not Pending")
+        void updateOrderedQuantity_PackageNotPending_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Processed", 100);
+            Plan plan = createTestPlan(pkg, "Fulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 10);
+
+            UpdateOrderedQuantityRequestDTO request = new UpdateOrderedQuantityRequestDTO();
+            request.setOrderedQuota(20);
+
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.updateOrderedQuantity(oq.getId(), request));
+            assertTrue(ex.getMessage().contains("Pending"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when ordered quota is null")
+        void updateOrderedQuantity_NullOrderedQuota_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 10);
+
+            UpdateOrderedQuantityRequestDTO request = new UpdateOrderedQuantityRequestDTO();
+            request.setOrderedQuota(null);
+
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.updateOrderedQuantity(oq.getId(), request));
+            assertTrue(ex.getMessage().contains("Ordered quota must be greater than or equal to 0"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when ordered quota is negative")
+        void updateOrderedQuantity_NegativeOrderedQuota_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 10);
+
+            UpdateOrderedQuantityRequestDTO request = new UpdateOrderedQuantityRequestDTO();
+            request.setOrderedQuota(-5);
+
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.updateOrderedQuantity(oq.getId(), request));
+            assertTrue(ex.getMessage().contains("Ordered quota must be greater than or equal to 0"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when ordered quota exceeds activity capacity")
+        void updateOrderedQuantity_ExceedsActivityCapacity_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            activity.setCapacity(50);
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 10);
+            oq.setQuota(50); // Activity capacity
+
+            UpdateOrderedQuantityRequestDTO request = new UpdateOrderedQuantityRequestDTO();
+            request.setOrderedQuota(100); // Exceeds capacity
+
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.updateOrderedQuantity(oq.getId(), request));
+            assertTrue(ex.getMessage().contains("exceeds activity quota/capacity"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when total ordered quota exceeds package quota")
+        void updateOrderedQuantity_ExceedsPackageQuota_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 50);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 10);
+
+            UpdateOrderedQuantityRequestDTO request = new UpdateOrderedQuantityRequestDTO();
+            request.setOrderedQuota(60); // Will exceed package quota
+
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+            when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId())).thenReturn(30); // Existing total
+            // newTotal = 30 - 10 + 60 = 80 > 50 (package quota)
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.updateOrderedQuantity(oq.getId(), request));
+            assertTrue(ex.getMessage().contains("exceed package quota"));
+        }
+
+        @Test
+        @DisplayName("Should allow Vendor to update any ordered quantity")
+        void updateOrderedQuantity_AsVendor_Success() {
+            mockSecurityContext(vendorUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 10);
+
+            UpdateOrderedQuantityRequestDTO request = new UpdateOrderedQuantityRequestDTO();
+            request.setOrderedQuota(20);
+
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+            when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId())).thenReturn(10);
+            when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.save(any(Plan.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.findByPackageIdNotDeleted("PKG-001")).thenReturn(List.of(plan));
+            when(packageDb.save(any(Package.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            OrderedQuantityResponseDTO result = orderedQuantityRestService.updateOrderedQuantity(oq.getId(), request);
+
+            assertNotNull(result);
+            assertEquals(20, result.getOrderedQuota());
+        }
+
+        @Test
+        @DisplayName("Should allow Superadmin to update any ordered quantity")
+        void updateOrderedQuantity_AsSuperadmin_Success() {
+            mockSecurityContext(superadminUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 10);
+
+            UpdateOrderedQuantityRequestDTO request = new UpdateOrderedQuantityRequestDTO();
+            request.setOrderedQuota(20);
+
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+            when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId())).thenReturn(10);
+            when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.save(any(Plan.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.findByPackageIdNotDeleted("PKG-001")).thenReturn(List.of(plan));
+            when(packageDb.save(any(Package.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            OrderedQuantityResponseDTO result = orderedQuantityRestService.updateOrderedQuantity(oq.getId(), request);
+
+            assertNotNull(result);
+            assertEquals(20, result.getOrderedQuota());
+        }
+
+        @Test
+        @DisplayName("Should update plan status to Fulfilled when total equals package quota")
+        void updateOrderedQuantity_PlanBecomesFulfilled() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 50);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 10);
+
+            UpdateOrderedQuantityRequestDTO request = new UpdateOrderedQuantityRequestDTO();
+            request.setOrderedQuota(50); // Exactly package quota
+
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+            when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId()))
+                    .thenReturn(10)  // First call: current total
+                    .thenReturn(50); // After update
+            when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.save(any(Plan.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.findByPackageIdNotDeleted("PKG-001")).thenReturn(List.of(plan));
+            when(packageDb.save(any(Package.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            OrderedQuantityResponseDTO result = orderedQuantityRestService.updateOrderedQuantity(oq.getId(), request);
+
+            assertNotNull(result);
+            verify(planDb).save(argThat(savedPlan -> "Fulfilled".equals(savedPlan.getStatus())));
+        }
+
+        @Test
+        @DisplayName("Should update plan status to Unfulfilled when total is less than package quota")
+        void updateOrderedQuantity_PlanBecomesUnfulfilled() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 50);
+            Plan plan = createTestPlan(pkg, "Fulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 50);
+
+            UpdateOrderedQuantityRequestDTO request = new UpdateOrderedQuantityRequestDTO();
+            request.setOrderedQuota(30); // Less than package quota
+
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+            when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId()))
+                    .thenReturn(50)  // First call: current total
+                    .thenReturn(30); // After update
+            when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.save(any(Plan.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.findByPackageIdNotDeleted("PKG-001")).thenReturn(List.of(plan));
+            when(packageDb.save(any(Package.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            OrderedQuantityResponseDTO result = orderedQuantityRestService.updateOrderedQuantity(oq.getId(), request);
+
+            assertNotNull(result);
+            verify(planDb).save(argThat(savedPlan -> "Unfulfilled".equals(savedPlan.getStatus())));
+        }
+
+        @Test
+        @DisplayName("Should correctly update plan price")
+        void updateOrderedQuantity_UpdatesPlanPrice() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            plan.setPrice(500000L); // 10 * 50000
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 10);
+
+            UpdateOrderedQuantityRequestDTO request = new UpdateOrderedQuantityRequestDTO();
+            request.setOrderedQuota(20); // New quota
+
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+            when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId())).thenReturn(10);
+            when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.save(any(Plan.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.findByPackageIdNotDeleted("PKG-001")).thenReturn(List.of(plan));
+            when(packageDb.save(any(Package.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            orderedQuantityRestService.updateOrderedQuantity(oq.getId(), request);
+
+            // Old price: 500000, old qty: 10, new qty: 20
+            // New price = 500000 - (50000 * 10) + (50000 * 20) = 500000 - 500000 + 1000000 = 1000000
+            verify(planDb).save(argThat(savedPlan -> savedPlan.getPrice() == 1000000L));
+        }
     }
 
-    @Test
-    void testAddOrderedQuantityToPlan_NullOrderedQuota() {
-        // Arrange
-        validCreateDTO.setOrderedQuota(null);
+    // ==================== DELETE ORDERED QUANTITY TESTS ====================
+    @Nested
+    @DisplayName("deleteOrderedQuantity Tests")
+    class DeleteOrderedQuantityTests {
 
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-        });
+        @Test
+        @DisplayName("Should delete ordered quantity successfully")
+        void deleteOrderedQuantity_Success() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Fulfilled");
+            plan.setPrice(500000L);
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 10);
 
-        assertEquals("Ordered quota must be greater than 0", exception.getMessage());
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+            when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId())).thenReturn(0);
+            when(planDb.save(any(Plan.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.findByPackageIdNotDeleted("PKG-001")).thenReturn(List.of(plan));
+            when(packageDb.save(any(Package.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            assertDoesNotThrow(() -> orderedQuantityRestService.deleteOrderedQuantity(oq.getId()));
+
+            verify(orderedQuantityDb).save(argThat(savedOq -> savedOq.getDeleted()));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when ordered quantity not found")
+        void deleteOrderedQuantity_NotFound_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            UUID oqId = UUID.randomUUID();
+
+            when(orderedQuantityDb.findByIdNotDeleted(oqId)).thenReturn(Optional.empty());
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.deleteOrderedQuantity(oqId));
+            assertTrue(ex.getMessage().contains("Ordered quantity not found"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when Customer deletes other's package")
+        void deleteOrderedQuantity_CustomerAccessOthersPackage_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", "other-user-id", "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 10);
+
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.deleteOrderedQuantity(oq.getId()));
+            assertTrue(ex.getMessage().contains("not authorized"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when package status is not Pending")
+        void deleteOrderedQuantity_PackageNotPending_ThrowsException() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Processed", 100);
+            Plan plan = createTestPlan(pkg, "Fulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 10);
+
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> orderedQuantityRestService.deleteOrderedQuantity(oq.getId()));
+            assertTrue(ex.getMessage().contains("Pending"));
+        }
+
+        @Test
+        @DisplayName("Should allow Vendor to delete any ordered quantity")
+        void deleteOrderedQuantity_AsVendor_Success() {
+            mockSecurityContext(vendorUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Fulfilled");
+            plan.setPrice(500000L);
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 10);
+
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+            when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId())).thenReturn(0);
+            when(planDb.save(any(Plan.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.findByPackageIdNotDeleted("PKG-001")).thenReturn(List.of(plan));
+            when(packageDb.save(any(Package.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            assertDoesNotThrow(() -> orderedQuantityRestService.deleteOrderedQuantity(oq.getId()));
+
+            verify(orderedQuantityDb).save(argThat(savedOq -> savedOq.getDeleted()));
+        }
+
+        @Test
+        @DisplayName("Should allow Superadmin to delete any ordered quantity")
+        void deleteOrderedQuantity_AsSuperadmin_Success() {
+            mockSecurityContext(superadminUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Fulfilled");
+            plan.setPrice(500000L);
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 10);
+
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+            when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId())).thenReturn(0);
+            when(planDb.save(any(Plan.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.findByPackageIdNotDeleted("PKG-001")).thenReturn(List.of(plan));
+            when(packageDb.save(any(Package.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            assertDoesNotThrow(() -> orderedQuantityRestService.deleteOrderedQuantity(oq.getId()));
+
+            verify(orderedQuantityDb).save(argThat(savedOq -> savedOq.getDeleted()));
+        }
+
+        @Test
+        @DisplayName("Should update plan status to Unfulfilled after delete")
+        void deleteOrderedQuantity_PlanBecomesUnfulfilled() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 50);
+            Plan plan = createTestPlan(pkg, "Fulfilled");
+            plan.setPrice(2500000L); // 50 * 50000
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 50);
+
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+            when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId())).thenReturn(0); // After delete
+            when(planDb.save(any(Plan.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.findByPackageIdNotDeleted("PKG-001")).thenReturn(List.of(plan));
+            when(packageDb.save(any(Package.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            orderedQuantityRestService.deleteOrderedQuantity(oq.getId());
+
+            verify(planDb).save(argThat(savedPlan -> "Unfulfilled".equals(savedPlan.getStatus())));
+        }
+
+        @Test
+        @DisplayName("Should correctly update plan price after delete")
+        void deleteOrderedQuantity_UpdatesPlanPrice() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            plan.setPrice(1000000L); // Initial price
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 10);
+            // oq price = 50000 * 10 = 500000
+
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+            when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId())).thenReturn(0);
+            when(planDb.save(any(Plan.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.findByPackageIdNotDeleted("PKG-001")).thenReturn(List.of(plan));
+            when(packageDb.save(any(Package.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            orderedQuantityRestService.deleteOrderedQuantity(oq.getId());
+
+            // New price = 1000000 - (50000 * 10) = 500000
+            verify(planDb).save(argThat(savedPlan -> savedPlan.getPrice() == 500000L));
+        }
+
+        @Test
+        @DisplayName("Should correctly update package price after delete")
+        void deleteOrderedQuantity_UpdatesPackagePrice() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            pkg.setPrice(1000000L);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            plan.setPrice(500000L);
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 10);
+
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+            when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId())).thenReturn(0);
+            when(planDb.save(any(Plan.class))).thenAnswer(inv -> {
+                Plan p = inv.getArgument(0);
+                p.setPrice(0L); // After subtracting oq price
+                return p;
+            });
+            when(planDb.findByPackageIdNotDeleted("PKG-001")).thenReturn(List.of(plan));
+            when(packageDb.save(any(Package.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            orderedQuantityRestService.deleteOrderedQuantity(oq.getId());
+
+            verify(packageDb).save(any(Package.class));
+        }
     }
 
-    @Test
-    void testAddOrderedQuantityToPlan_ZeroOrderedQuota() {
-        // Arrange
-        validCreateDTO.setOrderedQuota(0);
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-        });
-
-        assertEquals("Ordered quota must be greater than 0", exception.getMessage());
-    }
-
-    @Test
-    void testAddOrderedQuantityToPlan_NegativeOrderedQuota() {
-        // Arrange
-        validCreateDTO.setOrderedQuota(-5);
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-        });
-
-        assertEquals("Ordered quota must be greater than 0", exception.getMessage());
-    }
-
-    @Test
-    void testAddOrderedQuantityToPlan_PlanNotFound() {
-        // Arrange
-        when(planDb.findByIdNotDeleted(testPlan.getId())).thenReturn(Optional.empty());
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-        });
-
-        assertThat(exception.getMessage(), containsString("Plan not found with id"));
-    }
-
-    @Test
-    void testAddOrderedQuantityToPlan_PackageNull() {
-        // Arrange
-        testPlan.setPackageEntity(null);
-        when(planDb.findByIdNotDeleted(testPlan.getId())).thenReturn(Optional.of(testPlan));
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-        });
-
-        assertEquals("Package not found for this plan", exception.getMessage());
-    }
-
-    @Test
-    void testAddOrderedQuantityToPlan_PackageNotPending() {
-        // Arrange
-        testPackage.setStatus("Approved");
-        when(planDb.findByIdNotDeleted(testPlan.getId())).thenReturn(Optional.of(testPlan));
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-        });
-
-        assertEquals("Can only add activities to plans in packages with status 'Pending'", exception.getMessage());
-    }
-
-    @Test
-    void testAddOrderedQuantityToPlan_ActivityNotFound() {
-        // Arrange
-        when(planDb.findByIdNotDeleted(testPlan.getId())).thenReturn(Optional.of(testPlan));
-        when(activityDb.findById(testActivity.getId())).thenReturn(Optional.empty());
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-        });
-
-        assertThat(exception.getMessage(), containsString("Activity not found with id"));
-    }
-
-    @Test
-    void testAddOrderedQuantityToPlan_ActivityTypeMismatch() {
-        // Arrange
-        testActivity.setActivityType("Transportasi");
-        when(planDb.findByIdNotDeleted(testPlan.getId())).thenReturn(Optional.of(testPlan));
-        when(activityDb.findById(testActivity.getId())).thenReturn(Optional.of(testActivity));
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-        });
-
-        assertThat(exception.getMessage(), containsString("Activity type mismatch"));
-        assertThat(exception.getMessage(), containsString("Akomodasi"));
-        assertThat(exception.getMessage(), containsString("Transportasi"));
-    }
-
-    @Test
-    void testAddOrderedQuantityToPlan_ActivityStartDateBeforePlanStartDate() {
-        // Arrange
-        testActivity.setStartDate(LocalDateTime.of(2024, 1, 1, 0, 0)); // Before plan start
-        when(planDb.findByIdNotDeleted(testPlan.getId())).thenReturn(Optional.of(testPlan));
-        when(activityDb.findById(testActivity.getId())).thenReturn(Optional.of(testActivity));
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-        });
-
-        assertEquals("Activity start date cannot be before plan start date", exception.getMessage());
-    }
-
-    @Test
-    void testAddOrderedQuantityToPlan_ActivityEndDateAfterPlanEndDate() {
-        // Arrange
-        testActivity.setEndDate(LocalDateTime.of(2024, 1, 9, 0, 0)); // After plan end
-        when(planDb.findByIdNotDeleted(testPlan.getId())).thenReturn(Optional.of(testPlan));
-        when(activityDb.findById(testActivity.getId())).thenReturn(Optional.of(testActivity));
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-        });
-
-        assertEquals("Activity end date cannot be after plan end date", exception.getMessage());
-    }
-
-    @Test
-    void testAddOrderedQuantityToPlan_StartLocationMismatch() {
-        // Arrange
-        testActivity.setStartLocation("Surabaya");
-        when(planDb.findByIdNotDeleted(testPlan.getId())).thenReturn(Optional.of(testPlan));
-        when(activityDb.findById(testActivity.getId())).thenReturn(Optional.of(testActivity));
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-        });
-
-        assertThat(exception.getMessage(), containsString("Start location mismatch"));
-        assertThat(exception.getMessage(), containsString("Jakarta"));
-        assertThat(exception.getMessage(), containsString("Surabaya"));
-    }
-
-    @Test
-    void testAddOrderedQuantityToPlan_EndLocationMismatch() {
-        // Arrange
-        testActivity.setEndLocation("Yogyakarta");
-        when(planDb.findByIdNotDeleted(testPlan.getId())).thenReturn(Optional.of(testPlan));
-        when(activityDb.findById(testActivity.getId())).thenReturn(Optional.of(testActivity));
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-        });
-
-        assertThat(exception.getMessage(), containsString("End location mismatch"));
-        assertThat(exception.getMessage(), containsString("Bandung"));
-        assertThat(exception.getMessage(), containsString("Yogyakarta"));
-    }
-
-    @Test
-    void testAddOrderedQuantityToPlan_OrderedQuotaExceedsActivityCapacity() {
-        // Arrange
-        validCreateDTO.setOrderedQuota(25); // Activity capacity is 20
-        when(planDb.findByIdNotDeleted(testPlan.getId())).thenReturn(Optional.of(testPlan));
-        when(activityDb.findById(testActivity.getId())).thenReturn(Optional.of(testActivity));
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-        });
-
-        assertThat(exception.getMessage(), containsString("Ordered quota (25) exceeds activity capacity (20)"));
-    }
-
-    @Test
-    void testAddOrderedQuantityToPlan_TotalOrderedQuotaExceedsPackageQuota() {
-        // Arrange
-        validCreateDTO.setOrderedQuota(8);
-        when(planDb.findByIdNotDeleted(testPlan.getId())).thenReturn(Optional.of(testPlan));
-        when(activityDb.findById(testActivity.getId())).thenReturn(Optional.of(testActivity));
-        when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(testPlan.getId())).thenReturn(5); // Already 5, adding 8 = 13 > 10
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-        });
-
-        assertThat(exception.getMessage(), containsString("Total ordered quota for this plan (13) would exceed package quota (10)"));
-    }
-
-    @Test
-    void testAddOrderedQuantityToPlan_UpdatesPlanStatusToFulfilled() {
-        // Arrange
-        validCreateDTO.setOrderedQuota(10); // Exactly equals package quota
-        when(planDb.findByIdNotDeleted(testPlan.getId())).thenReturn(Optional.of(testPlan));
-        when(activityDb.findById(testActivity.getId())).thenReturn(Optional.of(testActivity));
-        when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(testPlan.getId())).thenReturn(0).thenReturn(10);
-        when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(invocation -> {
-            OrderedQuantity oq = invocation.getArgument(0);
-            oq.setId(UUID.randomUUID());
-            return oq;
-        });
-        when(planDb.save(any(Plan.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(planDb.findByPackageIdNotDeleted(testPackage.getId())).thenReturn(Collections.singletonList(testPlan));
-        when(packageDb.save(any(Package.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        // Act
-        orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-
-        // Assert
-        assertEquals("Fulfilled", testPlan.getStatus());
-    }
-
-    @Test
-    void testAddOrderedQuantityToPlan_UpdatesPlanStatusToUnfulfilled() {
-        // Arrange
-        validCreateDTO.setOrderedQuota(5); // Less than package quota
-        when(planDb.findByIdNotDeleted(testPlan.getId())).thenReturn(Optional.of(testPlan));
-        when(activityDb.findById(testActivity.getId())).thenReturn(Optional.of(testActivity));
-        when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(testPlan.getId())).thenReturn(0).thenReturn(5);
-        when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(invocation -> {
-            OrderedQuantity oq = invocation.getArgument(0);
-            oq.setId(UUID.randomUUID());
-            return oq;
-        });
-        when(planDb.save(any(Plan.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(planDb.findByPackageIdNotDeleted(testPackage.getId())).thenReturn(Collections.singletonList(testPlan));
-        when(packageDb.save(any(Package.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        // Act
-        orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-
-        // Assert
-        assertEquals("Unfulfilled", testPlan.getStatus());
-    }
-
-    @Test
-    void testAddOrderedQuantityToPlan_UpdatesPackagePrice() {
-        // Arrange
-        when(planDb.findByIdNotDeleted(testPlan.getId())).thenReturn(Optional.of(testPlan));
-        when(activityDb.findById(testActivity.getId())).thenReturn(Optional.of(testActivity));
-        when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(testPlan.getId())).thenReturn(0);
-        when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(invocation -> {
-            OrderedQuantity oq = invocation.getArgument(0);
-            oq.setId(UUID.randomUUID());
-            return oq;
-        });
-        when(planDb.save(any(Plan.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(planDb.findByPackageIdNotDeleted(testPackage.getId())).thenReturn(Collections.singletonList(testPlan));
-        when(packageDb.save(any(Package.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        // Act
-        orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-
-        // Assert
-        assertEquals(2500000L, testPackage.getPrice()); // Plan price = 2500000
-        verify(packageDb).save(testPackage);
-    }
-
-    @Test
-    void testAddOrderedQuantityToPlan_PlanPriceIsNull() {
-        // Arrange
-        testPlan.setPrice(null);
-        when(planDb.findByIdNotDeleted(testPlan.getId())).thenReturn(Optional.of(testPlan));
-        when(activityDb.findById(testActivity.getId())).thenReturn(Optional.of(testActivity));
-        when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(testPlan.getId())).thenReturn(0);
-        when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(invocation -> {
-            OrderedQuantity oq = invocation.getArgument(0);
-            oq.setId(UUID.randomUUID());
-            return oq;
-        });
-        when(planDb.save(any(Plan.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(planDb.findByPackageIdNotDeleted(testPackage.getId())).thenReturn(Collections.singletonList(testPlan));
-        when(packageDb.save(any(Package.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        // Act
-        orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-
-        // Assert
-        assertEquals(2500000L, testPlan.getPrice()); // 0 + 2500000
-    }
-
-    // ============================================
-    // Tests for updateOrderedQuantity
-    // ============================================
-
-    @Test
-    void testUpdateOrderedQuantity_Success() {
-        // Arrange
-        validUpdateDTO.setOrderedQuota(8);
-        when(orderedQuantityDb.findByIdNotDeleted(testOrderedQuantity.getId())).thenReturn(Optional.of(testOrderedQuantity));
-        when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(testPlan.getId())).thenReturn(5).thenReturn(8);
-        when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(planDb.save(any(Plan.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(planDb.findByPackageIdNotDeleted(testPackage.getId())).thenReturn(Collections.singletonList(testPlan));
-        when(packageDb.save(any(Package.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        // Set initial plan price
-        testPlan.setPrice(2500000L); // 5 * 500000
-
-        // Act
-        OrderedQuantityResponseDTO result = orderedQuantityService.updateOrderedQuantity(testOrderedQuantity.getId(), validUpdateDTO);
-
-        // Assert
-        assertNotNull(result);
-        assertEquals(8, result.getOrderedQuota());
-        assertEquals(4000000L, result.getTotal()); // 500000 * 8
-        
-        // Verify plan price updated: 2500000 - 2500000 + 4000000 = 4000000
-        assertEquals(4000000L, testPlan.getPrice());
-    }
-
-    @Test
-    void testUpdateOrderedQuantity_OrderedQuantityNotFound() {
-        // Arrange
-        UUID randomId = UUID.randomUUID();
-        when(orderedQuantityDb.findByIdNotDeleted(randomId)).thenReturn(Optional.empty());
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.updateOrderedQuantity(randomId, validUpdateDTO);
-        });
-
-        assertThat(exception.getMessage(), containsString("Ordered quantity not found with id"));
-    }
-
-    @Test
-    void testUpdateOrderedQuantity_PackageNotPending() {
-        // Arrange
-        testPackage.setStatus("Approved");
-        when(orderedQuantityDb.findByIdNotDeleted(testOrderedQuantity.getId())).thenReturn(Optional.of(testOrderedQuantity));
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.updateOrderedQuantity(testOrderedQuantity.getId(), validUpdateDTO);
-        });
-
-        assertEquals("Can only edit ordered quantities in packages with status 'Pending'", exception.getMessage());
-    }
-
-    @Test
-    void testUpdateOrderedQuantity_NullOrderedQuota() {
-        // Arrange
-        validUpdateDTO.setOrderedQuota(null);
-        when(orderedQuantityDb.findByIdNotDeleted(testOrderedQuantity.getId())).thenReturn(Optional.of(testOrderedQuantity));
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.updateOrderedQuantity(testOrderedQuantity.getId(), validUpdateDTO);
-        });
-
-        assertEquals("Ordered quota must be greater than 0", exception.getMessage());
-    }
-
-    @Test
-    void testUpdateOrderedQuantity_ZeroOrderedQuota() {
-        // Arrange
-        validUpdateDTO.setOrderedQuota(0);
-        when(orderedQuantityDb.findByIdNotDeleted(testOrderedQuantity.getId())).thenReturn(Optional.of(testOrderedQuantity));
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.updateOrderedQuantity(testOrderedQuantity.getId(), validUpdateDTO);
-        });
-
-        assertEquals("Ordered quota must be greater than 0", exception.getMessage());
-    }
-
-    @Test
-    void testUpdateOrderedQuantity_NegativeOrderedQuota() {
-        // Arrange
-        validUpdateDTO.setOrderedQuota(-3);
-        when(orderedQuantityDb.findByIdNotDeleted(testOrderedQuantity.getId())).thenReturn(Optional.of(testOrderedQuantity));
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.updateOrderedQuantity(testOrderedQuantity.getId(), validUpdateDTO);
-        });
-
-        assertEquals("Ordered quota must be greater than 0", exception.getMessage());
-    }
-
-    @Test
-    void testUpdateOrderedQuantity_OrderedQuotaExceedsActivityQuota() {
-        // Arrange
-        validUpdateDTO.setOrderedQuota(25); // Quota is 20
-        when(orderedQuantityDb.findByIdNotDeleted(testOrderedQuantity.getId())).thenReturn(Optional.of(testOrderedQuantity));
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.updateOrderedQuantity(testOrderedQuantity.getId(), validUpdateDTO);
-        });
-
-        assertThat(exception.getMessage(), containsString("Ordered quota (25) exceeds activity quota/capacity (20)"));
-    }
-
-    @Test
-    void testUpdateOrderedQuantity_TotalExceedsPackageQuota() {
-        // Arrange
-        validUpdateDTO.setOrderedQuota(10);
-        testPackage.setQuota(8); // Package quota is 8
-        when(orderedQuantityDb.findByIdNotDeleted(testOrderedQuantity.getId())).thenReturn(Optional.of(testOrderedQuantity));
-        when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(testPlan.getId())).thenReturn(5); // Current: 5, Old: 5, New: 10 => Total: 10
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.updateOrderedQuantity(testOrderedQuantity.getId(), validUpdateDTO);
-        });
-
-        assertThat(exception.getMessage(), containsString("Total ordered quota for this plan (10) would exceed package quota (8)"));
-    }
-
-    @Test
-    void testUpdateOrderedQuantity_UpdatesPlanStatusToFulfilled() {
-        // Arrange
-        validUpdateDTO.setOrderedQuota(10); // Will match package quota
-        when(orderedQuantityDb.findByIdNotDeleted(testOrderedQuantity.getId())).thenReturn(Optional.of(testOrderedQuantity));
-        when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(testPlan.getId())).thenReturn(5).thenReturn(10);
-        when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(planDb.save(any(Plan.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(planDb.findByPackageIdNotDeleted(testPackage.getId())).thenReturn(Collections.singletonList(testPlan));
-        when(packageDb.save(any(Package.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        
-        testPlan.setPrice(2500000L);
-
-        // Act
-        orderedQuantityService.updateOrderedQuantity(testOrderedQuantity.getId(), validUpdateDTO);
-
-        // Assert
-        assertEquals("Fulfilled", testPlan.getStatus());
-    }
-
-    @Test
-    void testUpdateOrderedQuantity_UpdatesPlanStatusToUnfulfilled() {
-        // Arrange
-        validUpdateDTO.setOrderedQuota(7); // Less than package quota
-        when(orderedQuantityDb.findByIdNotDeleted(testOrderedQuantity.getId())).thenReturn(Optional.of(testOrderedQuantity));
-        when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(testPlan.getId())).thenReturn(5).thenReturn(7);
-        when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(planDb.save(any(Plan.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(planDb.findByPackageIdNotDeleted(testPackage.getId())).thenReturn(Collections.singletonList(testPlan));
-        when(packageDb.save(any(Package.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        
-        testPlan.setPrice(2500000L);
-        testPlan.setStatus("Fulfilled");
-
-        // Act
-        orderedQuantityService.updateOrderedQuantity(testOrderedQuantity.getId(), validUpdateDTO);
-
-        // Assert
-        assertEquals("Unfulfilled", testPlan.getStatus());
-    }
-
-    @Test
-    void testUpdateOrderedQuantity_UpdatesPackagePrice() {
-        // Arrange
-        validUpdateDTO.setOrderedQuota(8);
-        when(orderedQuantityDb.findByIdNotDeleted(testOrderedQuantity.getId())).thenReturn(Optional.of(testOrderedQuantity));
-        when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(testPlan.getId())).thenReturn(5).thenReturn(8);
-        when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(planDb.save(any(Plan.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(planDb.findByPackageIdNotDeleted(testPackage.getId())).thenReturn(Collections.singletonList(testPlan));
-        when(packageDb.save(any(Package.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        
-        testPlan.setPrice(2500000L);
-
-        // Act
-        orderedQuantityService.updateOrderedQuantity(testOrderedQuantity.getId(), validUpdateDTO);
-
-        // Assert
-        assertEquals(4000000L, testPackage.getPrice());
-        verify(packageDb).save(testPackage);
-    }
-
-    @Test
-    void testUpdateOrderedQuantity_CanEditWhenPlanFulfilled() {
-        // Arrange
-        validUpdateDTO.setOrderedQuota(8);
-        testPlan.setStatus("Fulfilled");
-        when(orderedQuantityDb.findByIdNotDeleted(testOrderedQuantity.getId())).thenReturn(Optional.of(testOrderedQuantity));
-        when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(testPlan.getId())).thenReturn(5).thenReturn(8);
-        when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(planDb.save(any(Plan.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(planDb.findByPackageIdNotDeleted(testPackage.getId())).thenReturn(Collections.singletonList(testPlan));
-        when(packageDb.save(any(Package.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        
-        testPlan.setPrice(2500000L);
-
-        // Act
-        OrderedQuantityResponseDTO result = orderedQuantityService.updateOrderedQuantity(testOrderedQuantity.getId(), validUpdateDTO);
-
-        // Assert
-        assertNotNull(result);
-        assertEquals(8, result.getOrderedQuota());
-    }
-
-    // ============================================
-    // Tests for deleteOrderedQuantity
-    // ============================================
-
-    @Test
-    void testDeleteOrderedQuantity_Success() {
-        // Arrange
-        testPlan.setPrice(2500000L); // 5 * 500000
-        when(orderedQuantityDb.findByIdNotDeleted(testOrderedQuantity.getId())).thenReturn(Optional.of(testOrderedQuantity));
-        when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(testPlan.getId())).thenReturn(0);
-        when(planDb.save(any(Plan.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(planDb.findByPackageIdNotDeleted(testPackage.getId())).thenReturn(Collections.singletonList(testPlan));
-        when(packageDb.save(any(Package.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        // Act
-        orderedQuantityService.deleteOrderedQuantity(testOrderedQuantity.getId());
-
-        // Assert
-        assertTrue(testOrderedQuantity.getDeleted());
-        assertEquals(0L, testPlan.getPrice()); // 2500000 - 2500000 = 0
-        verify(orderedQuantityDb).save(testOrderedQuantity);
-        verify(planDb).save(testPlan);
-        verify(packageDb).save(testPackage);
-    }
-
-    @Test
-    void testDeleteOrderedQuantity_OrderedQuantityNotFound() {
-        // Arrange
-        UUID randomId = UUID.randomUUID();
-        when(orderedQuantityDb.findByIdNotDeleted(randomId)).thenReturn(Optional.empty());
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.deleteOrderedQuantity(randomId);
-        });
-
-        assertThat(exception.getMessage(), containsString("Ordered quantity not found with id"));
-    }
-
-    @Test
-    void testDeleteOrderedQuantity_PackageNotPending() {
-        // Arrange
-        testPackage.setStatus("Approved");
-        when(orderedQuantityDb.findByIdNotDeleted(testOrderedQuantity.getId())).thenReturn(Optional.of(testOrderedQuantity));
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.deleteOrderedQuantity(testOrderedQuantity.getId());
-        });
-
-        assertEquals("Can only delete ordered quantities in packages with status 'Pending'", exception.getMessage());
-    }
-
-    @Test
-    void testDeleteOrderedQuantity_UpdatesPlanStatusToUnfulfilled() {
-        // Arrange
-        testPlan.setStatus("Fulfilled");
-        testPlan.setPrice(2500000L);
-        when(orderedQuantityDb.findByIdNotDeleted(testOrderedQuantity.getId())).thenReturn(Optional.of(testOrderedQuantity));
-        when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(testPlan.getId())).thenReturn(0);
-        when(planDb.save(any(Plan.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(planDb.findByPackageIdNotDeleted(testPackage.getId())).thenReturn(Collections.singletonList(testPlan));
-        when(packageDb.save(any(Package.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        // Act
-        orderedQuantityService.deleteOrderedQuantity(testOrderedQuantity.getId());
-
-        // Assert
-        assertEquals("Unfulfilled", testPlan.getStatus());
-    }
-
-    @Test
-    void testDeleteOrderedQuantity_UpdatesPackagePrice() {
-        // Arrange
-        testPlan.setPrice(2500000L);
-        testPackage.setPrice(2500000L);
-        when(orderedQuantityDb.findByIdNotDeleted(testOrderedQuantity.getId())).thenReturn(Optional.of(testOrderedQuantity));
-        when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(testPlan.getId())).thenReturn(0);
-        when(planDb.save(any(Plan.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(planDb.findByPackageIdNotDeleted(testPackage.getId())).thenReturn(Collections.singletonList(testPlan));
-        when(packageDb.save(any(Package.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        // Act
-        orderedQuantityService.deleteOrderedQuantity(testOrderedQuantity.getId());
-
-        // Assert
-        assertEquals(0L, testPackage.getPrice());
-        verify(packageDb).save(testPackage);
-    }
-
-    @Test
-    void testDeleteOrderedQuantity_CanDeleteWhenPlanFulfilled() {
-        // Arrange
-        testPlan.setStatus("Fulfilled");
-        testPlan.setPrice(2500000L);
-        when(orderedQuantityDb.findByIdNotDeleted(testOrderedQuantity.getId())).thenReturn(Optional.of(testOrderedQuantity));
-        when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(testPlan.getId())).thenReturn(0);
-        when(planDb.save(any(Plan.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(planDb.findByPackageIdNotDeleted(testPackage.getId())).thenReturn(Collections.singletonList(testPlan));
-        when(packageDb.save(any(Package.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        // Act - should not throw exception
-        orderedQuantityService.deleteOrderedQuantity(testOrderedQuantity.getId());
-
-        // Assert
-        assertTrue(testOrderedQuantity.getDeleted());
-    }
-
-    // ============================================
-    // Tests for getOrderedActivitiesByPlan
-    // ============================================
-
-    @Test
-    void testGetOrderedActivitiesByPlan_Success() {
-        // Arrange
-        OrderedQuantity oq1 = OrderedQuantity.builder()
-                .id(UUID.randomUUID())
-                .plan(testPlan)
-                .activity(testActivity)
-                .orderedQuota(5)
-                .quota(20)
-                .price(500000L)
-                .startDate(testActivity.getStartDate())
-                .endDate(testActivity.getEndDate())
-                .deleted(false)
-                .build();
-
-        Activity activity2 = Activity.builder()
-                .id("ACT-002")
-                .activityName("Tour Guide")
-                .activityItem("Guide")
-                .capacity(15)
-                .price(300000L)
-                .activityType("Akomodasi")
-                .startDate(LocalDateTime.of(2024, 1, 3, 0, 0))
-                .endDate(LocalDateTime.of(2024, 1, 7, 0, 0))
-                .startLocation("Jakarta")
-                .endLocation("Bandung")
-                .build();
-
-        OrderedQuantity oq2 = OrderedQuantity.builder()
-                .id(UUID.randomUUID())
-                .plan(testPlan)
-                .activity(activity2)
-                .orderedQuota(3)
-                .quota(15)
-                .price(300000L)
-                .startDate(activity2.getStartDate())
-                .endDate(activity2.getEndDate())
-                .deleted(false)
-                .build();
-
-        when(planDb.findByIdNotDeleted(testPlan.getId())).thenReturn(Optional.of(testPlan));
-        when(orderedQuantityDb.findByPlanIdNotDeleted(testPlan.getId())).thenReturn(Arrays.asList(oq1, oq2));
-
-        // Act
-        List<OrderedQuantityResponseDTO> result = orderedQuantityService.getOrderedActivitiesByPlan(testPlan.getId());
-
-        // Assert
-        assertNotNull(result);
-        assertEquals(2, result.size());
-        
-        OrderedQuantityResponseDTO dto1 = result.get(0);
-        assertEquals("ACT-001", dto1.getActivityId());
-        assertEquals("Hotel Stay", dto1.getActivityName());
-        assertEquals(5, dto1.getOrderedQuota());
-        assertEquals(2500000L, dto1.getTotal());
-
-        OrderedQuantityResponseDTO dto2 = result.get(1);
-        assertEquals("ACT-002", dto2.getActivityId());
-        assertEquals("Tour Guide", dto2.getActivityName());
-        assertEquals(3, dto2.getOrderedQuota());
-        assertEquals(900000L, dto2.getTotal());
-    }
-
-    @Test
-    void testGetOrderedActivitiesByPlan_PlanNotFound() {
-        // Arrange
-        UUID randomId = UUID.randomUUID();
-        when(planDb.findByIdNotDeleted(randomId)).thenReturn(Optional.empty());
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.getOrderedActivitiesByPlan(randomId);
-        });
-
-        assertThat(exception.getMessage(), containsString("Plan not found with id"));
-    }
-
-    @Test
-    void testGetOrderedActivitiesByPlan_EmptyList() {
-        // Arrange
-        when(planDb.findByIdNotDeleted(testPlan.getId())).thenReturn(Optional.of(testPlan));
-        when(orderedQuantityDb.findByPlanIdNotDeleted(testPlan.getId())).thenReturn(Collections.emptyList());
-
-        // Act
-        List<OrderedQuantityResponseDTO> result = orderedQuantityService.getOrderedActivitiesByPlan(testPlan.getId());
-
-        // Assert
-        assertNotNull(result);
-        assertTrue(result.isEmpty());
-    }
-
-    @Test
-    void testGetOrderedActivitiesByPlan_FiltersDeletedItems() {
-        // Arrange
-        when(planDb.findByIdNotDeleted(testPlan.getId())).thenReturn(Optional.of(testPlan));
-        when(orderedQuantityDb.findByPlanIdNotDeleted(testPlan.getId())).thenReturn(Collections.singletonList(testOrderedQuantity));
-
-        // Act
-        List<OrderedQuantityResponseDTO> result = orderedQuantityService.getOrderedActivitiesByPlan(testPlan.getId());
-
-        // Assert
-        assertNotNull(result);
-        assertEquals(1, result.size());
-        assertFalse(result.get(0).getDeleted());
-    }
-
-    // ============================================
-    // Tests for getOrderedQuantityById
-    // ============================================
-
-    @Test
-    void testGetOrderedQuantityById_Success() {
-        // Arrange
-        when(orderedQuantityDb.findByIdNotDeleted(testOrderedQuantity.getId())).thenReturn(Optional.of(testOrderedQuantity));
-
-        // Act
-        OrderedQuantityResponseDTO result = orderedQuantityService.getOrderedQuantityById(testOrderedQuantity.getId());
-
-        // Assert
-        assertNotNull(result);
-        assertEquals(testOrderedQuantity.getId(), result.getId());
-        assertEquals(testActivity.getId(), result.getActivityId());
-        assertEquals(testActivity.getActivityName(), result.getActivityName());
-        assertEquals(5, result.getOrderedQuota());
-        assertEquals(20, result.getQuota());
-        assertEquals(500000L, result.getPrice());
-        assertEquals(2500000L, result.getTotal());
-        assertFalse(result.getDeleted());
-    }
-
-    @Test
-    void testGetOrderedQuantityById_NotFound() {
-        // Arrange
-        UUID randomId = UUID.randomUUID();
-        when(orderedQuantityDb.findByIdNotDeleted(randomId)).thenReturn(Optional.empty());
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-            orderedQuantityService.getOrderedQuantityById(randomId);
-        });
-
-        assertThat(exception.getMessage(), containsString("Ordered quantity not found with id"));
-    }
-
-    @Test
-    void testGetOrderedQuantityById_CalculatesCorrectTotal() {
-        // Arrange
-        testOrderedQuantity.setOrderedQuota(10);
-        testOrderedQuantity.setPrice(750000L);
-        when(orderedQuantityDb.findByIdNotDeleted(testOrderedQuantity.getId())).thenReturn(Optional.of(testOrderedQuantity));
-
-        // Act
-        OrderedQuantityResponseDTO result = orderedQuantityService.getOrderedQuantityById(testOrderedQuantity.getId());
-
-        // Assert
-        assertEquals(7500000L, result.getTotal()); // 750000 * 10
-    }
-
-    // ============================================
-    // Tests for Private Helper Methods (indirect testing)
-    // ============================================
-
-    @Test
-    void testUpdatePlanStatus_MultiplePlansWithDifferentStatuses() {
-        // Arrange
-        Plan plan2 = Plan.builder()
-                .id(UUID.randomUUID())
-                .packageEntity(testPackage)
-                .planName("Test Plan 2")
-                .activityType("Transportasi")
-                .price(1000000L)
-                .startDate(LocalDateTime.of(2024, 1, 2, 0, 0))
-                .endDate(LocalDateTime.of(2024, 1, 8, 0, 0))
-                .startLocation("Jakarta")
-                .endLocation("Bandung")
-                .status("Unfulfilled")
-                .build();
-
-        when(planDb.findByIdNotDeleted(testPlan.getId())).thenReturn(Optional.of(testPlan));
-        when(activityDb.findById(testActivity.getId())).thenReturn(Optional.of(testActivity));
-        when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(testPlan.getId())).thenReturn(0).thenReturn(10);
-        when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(invocation -> {
-            OrderedQuantity oq = invocation.getArgument(0);
-            oq.setId(UUID.randomUUID());
-            return oq;
-        });
-        when(planDb.save(any(Plan.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(planDb.findByPackageIdNotDeleted(testPackage.getId())).thenReturn(Arrays.asList(testPlan, plan2));
-        when(packageDb.save(any(Package.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        validCreateDTO.setOrderedQuota(10);
-
-        // Act
-        orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-
-        // Assert
-        assertEquals("Fulfilled", testPlan.getStatus());
-        // Package price should include both plans
-        assertEquals(6000000L, testPackage.getPrice()); // 5000000 (plan1) + 1000000 (plan2)
-    }
-
-    @Test
-    void testUpdatePackagePrice_WithMultiplePlans() {
-        // Arrange
-        Plan plan2 = Plan.builder()
-                .id(UUID.randomUUID())
-                .packageEntity(testPackage)
-                .planName("Test Plan 2")
-                .activityType("Transportasi")
-                .price(3000000L)
-                .startDate(LocalDateTime.of(2024, 1, 2, 0, 0))
-                .endDate(LocalDateTime.of(2024, 1, 8, 0, 0))
-                .startLocation("Jakarta")
-                .endLocation("Bandung")
-                .status("Unfulfilled")
-                .build();
-
-        testPlan.setPrice(2500000L);
-
-        when(planDb.findByIdNotDeleted(testPlan.getId())).thenReturn(Optional.of(testPlan));
-        when(activityDb.findById(testActivity.getId())).thenReturn(Optional.of(testActivity));
-        when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(testPlan.getId())).thenReturn(0);
-        when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(invocation -> {
-            OrderedQuantity oq = invocation.getArgument(0);
-            oq.setId(UUID.randomUUID());
-            return oq;
-        });
-        when(planDb.save(any(Plan.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(planDb.findByPackageIdNotDeleted(testPackage.getId())).thenReturn(Arrays.asList(testPlan, plan2));
-        when(packageDb.save(any(Package.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        // Act
-        orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-
-        // Assert
-        // Package price should be sum of both plans: (2500000 + 2500000) + 3000000 = 8000000
-        assertEquals(8000000L, testPackage.getPrice());
-    }
-
-    @Test
-    void testUpdatePackagePrice_WithNullPlanPrice() {
-        // Arrange
-        testPlan.setPrice(null);
-        when(planDb.findByIdNotDeleted(testPlan.getId())).thenReturn(Optional.of(testPlan));
-        when(activityDb.findById(testActivity.getId())).thenReturn(Optional.of(testActivity));
-        when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(testPlan.getId())).thenReturn(0);
-        when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(invocation -> {
-            OrderedQuantity oq = invocation.getArgument(0);
-            oq.setId(UUID.randomUUID());
-            return oq;
-        });
-        when(planDb.save(any(Plan.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(planDb.findByPackageIdNotDeleted(testPackage.getId())).thenReturn(Collections.singletonList(testPlan));
-        when(packageDb.save(any(Package.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        // Act
-        orderedQuantityService.addOrderedQuantityToPlan(validCreateDTO);
-
-        // Assert
-        assertEquals(2500000L, testPackage.getPrice());
+    // ==================== ADDITIONAL EDGE CASES ====================
+    @Nested
+    @DisplayName("Additional Edge Cases")
+    class AdditionalEdgeCases {
+
+        @Test
+        @DisplayName("Should handle zero ordered quota in add")
+        void addOrderedQuantityToPlan_ZeroOrderedQuota_Success() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+
+            CreateOrderedQuantityRequestDTO request = new CreateOrderedQuantityRequestDTO();
+            request.setPlanId(plan.getId());
+            request.setActivityId("ACT-001");
+            request.setOrderedQuota(0); // Zero is valid
+
+            when(planDb.findByIdNotDeleted(plan.getId())).thenReturn(Optional.of(plan));
+            when(activityDb.findById("ACT-001")).thenReturn(Optional.of(activity));
+            when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId())).thenReturn(0);
+            when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(inv -> {
+                OrderedQuantity oq = inv.getArgument(0);
+                oq.setId(UUID.randomUUID());
+                return oq;
+            });
+            when(planDb.save(any(Plan.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.findByPackageIdNotDeleted("PKG-001")).thenReturn(List.of(plan));
+            when(packageDb.save(any(Package.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            OrderedQuantityResponseDTO result = orderedQuantityRestService.addOrderedQuantityToPlan(request);
+
+            assertNotNull(result);
+            assertEquals(0, result.getOrderedQuota());
+            assertEquals(0L, result.getTotal());
+        }
+
+        @Test
+        @DisplayName("Should handle zero ordered quota in update")
+        void updateOrderedQuantity_ZeroOrderedQuota_Success() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Fulfilled");
+            plan.setPrice(500000L);
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 10);
+
+            UpdateOrderedQuantityRequestDTO request = new UpdateOrderedQuantityRequestDTO();
+            request.setOrderedQuota(0); // Zero is valid
+
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+            when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId()))
+                    .thenReturn(10)
+                    .thenReturn(0);
+            when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.save(any(Plan.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.findByPackageIdNotDeleted("PKG-001")).thenReturn(List.of(plan));
+            when(packageDb.save(any(Package.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            OrderedQuantityResponseDTO result = orderedQuantityRestService.updateOrderedQuantity(oq.getId(), request);
+
+            assertNotNull(result);
+            assertEquals(0, result.getOrderedQuota());
+            assertEquals(0L, result.getTotal());
+        }
+
+        @Test
+        @DisplayName("Should handle activity with null isDeleted")
+        void addOrderedQuantityToPlan_ActivityNullIsDeleted_Success() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            activity.setIsDeleted(null); // Null instead of false
+
+            CreateOrderedQuantityRequestDTO request = new CreateOrderedQuantityRequestDTO();
+            request.setPlanId(plan.getId());
+            request.setActivityId("ACT-001");
+            request.setOrderedQuota(10);
+
+            when(planDb.findByIdNotDeleted(plan.getId())).thenReturn(Optional.of(plan));
+            when(activityDb.findById("ACT-001")).thenReturn(Optional.of(activity));
+            when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan.getId())).thenReturn(0);
+            when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(inv -> {
+                OrderedQuantity oq = inv.getArgument(0);
+                oq.setId(UUID.randomUUID());
+                return oq;
+            });
+            when(planDb.save(any(Plan.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(planDb.findByPackageIdNotDeleted("PKG-001")).thenReturn(List.of(plan));
+            when(packageDb.save(any(Package.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            OrderedQuantityResponseDTO result = orderedQuantityRestService.addOrderedQuantityToPlan(request);
+
+            assertNotNull(result);
+        }
+
+        @Test
+        @DisplayName("Should handle multiple plans when updating package price")
+        void deleteOrderedQuantity_MultiplePlans_UpdatesPackagePrice() {
+            mockSecurityContext(customerUserDetails);
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            pkg.setPrice(2000000L);
+            
+            Plan plan1 = createTestPlan(pkg, "Unfulfilled");
+            plan1.setPrice(1000000L);
+            
+            Plan plan2 = createTestPlan(pkg, "Unfulfilled");
+            plan2.setPrice(1000000L);
+            
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            OrderedQuantity oq = createTestOrderedQuantity(plan1, activity, 10);
+
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+            when(orderedQuantityDb.save(any(OrderedQuantity.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(orderedQuantityDb.sumOrderedQuotaByPlanIdNotDeleted(plan1.getId())).thenReturn(0);
+            when(planDb.save(any(Plan.class))).thenAnswer(inv -> {
+                Plan p = inv.getArgument(0);
+                p.setPrice(500000L); // After delete
+                return p;
+            });
+            when(planDb.findByPackageIdNotDeleted("PKG-001")).thenReturn(Arrays.asList(plan1, plan2));
+            when(packageDb.save(any(Package.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            orderedQuantityRestService.deleteOrderedQuantity(oq.getId());
+
+            // Package price should be sum of all active plans
+            verify(packageDb).save(argThat(savedPkg -> savedPkg.getPrice() == 1500000L)); // 500000 + 1000000
+        }
+
+
+
+        @Test
+        @DisplayName("Should correctly calculate total in response")
+        void getOrderedQuantityById_CalculatesTotal() {
+            Package pkg = createTestPackage("PKG-001", testCustomerId.toString(), "Pending", 100);
+            Plan plan = createTestPlan(pkg, "Unfulfilled");
+            Activity activity = createTestActivity("Tour", "Jakarta", "Bandung");
+            activity.setPrice(75000L);
+            OrderedQuantity oq = createTestOrderedQuantity(plan, activity, 15);
+            oq.setPrice(75000L);
+
+            when(orderedQuantityDb.findByIdNotDeleted(oq.getId())).thenReturn(Optional.of(oq));
+
+            OrderedQuantityResponseDTO result = orderedQuantityRestService.getOrderedQuantityById(oq.getId());
+
+            assertNotNull(result);
+            assertEquals(1125000L, result.getTotal()); // 75000 * 15
+        }
     }
 }
