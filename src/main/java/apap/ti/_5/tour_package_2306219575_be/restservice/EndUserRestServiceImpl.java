@@ -403,7 +403,7 @@ public class EndUserRestServiceImpl implements EndUserRestService {
         
         // Check if user has sufficient balance
         Long currentSaldo = user.getSaldo() != null ? user.getSaldo() : 0;
-        if (currentSaldo < 0) {
+        if (currentSaldo < 0 || currentSaldo < amount) {
             throw new IllegalArgumentException("Insufficient balance. Current saldo: " + currentSaldo + ", Required: " + amount);
         }
         
