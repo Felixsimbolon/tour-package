@@ -17,7 +17,7 @@ import java.util.Collections;
 @Component
 public class ApiKeyAuthFilter extends OncePerRequestFilter {
 
-    @Value("${app.api.key}")
+    @Value("${API_KEY}")
     private String validApiKey;
 
     @Override
