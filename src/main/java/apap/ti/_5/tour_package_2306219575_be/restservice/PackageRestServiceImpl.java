@@ -153,7 +153,7 @@ public class PackageRestServiceImpl implements PackageRestService {
         // For now, we'll assume non-UUID format userIds are from customers
         // This is a placeholder - adjust based on your actual user ID format
         EndUser user = userDb.findByIdNotDeleted(UUID.fromString(userId)).orElse(null);
-        return user.getRole().equals("Customer");
+        return user.getRole().getRoleName().equals("Customer");
 
     }
 
