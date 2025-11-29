@@ -152,7 +152,9 @@ public class PackageRestServiceImpl implements PackageRestService {
         // In a real implementation, you would query UserDb to check the role
         // For now, we'll assume non-UUID format userIds are from customers
         // This is a placeholder - adjust based on your actual user ID format
-        return userId != null && userId.length() < 36;
+        EndUser user = userDb.findByIdNotDeleted(UUID.fromString(userId)).orElse(null);
+        return user.getRole().equals("Customer");
+
     }
 
     @Override
