@@ -24,4 +24,4 @@ tour-package-bE:
     jwtSecret: "tKUDHJlAOPnlEcUvgppGuFBEGiRxVrdtfzIu"
     jwtExpirationMs: 86400000
     api: 
-      key: ${API_KEY:API_KEY_APAP}
+      key: ${API_KEY}

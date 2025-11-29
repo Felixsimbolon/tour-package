@@ -17,4 +17,4 @@ tour-package-be-2:
         jwtSecret: "${JWT_SECRET_KEY}"
         jwtExpirationMs: 86400000
         api: 
-            key: ${API_KEY:API_KEY_APAP}
+            key: ${API_KEY_APAP}
