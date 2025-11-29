@@ -77,20 +77,25 @@ public class WebSecurityConfig {
     @Order(1)
     public SecurityFilterChain jwtFilterChain(HttpSecurity http) throws Exception {
         http
-            .securityMatcher("/api/**")  // EXPLICITLY match ALL /api/** requests
+            .securityMatcher("/api/**")
             .cors(Customizer.withDefaults())
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
                 // Public endpoints - no authentication needed
                 .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/validate-token").permitAll()
                 
-                // Payment confirmation endpoint - authenticated via API Key
-                .requestMatchers("/api/package/payment/confirm").permitAll()
+                // External service endpoints - authenticated via API Key
+                .requestMatchers(
+                    "/api/package/payment/confirm", 
+                    "/api/package/user/*/processed",
+                    "/api/users/topup",
+                    "/api/users/payment"
+                ).permitAll()
                 
                 // Swagger/OpenAPI documentation endpoints
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 
-                // All other API endpoints require authentication (authorization handled by @PreAuthorize)
+                // All other API endpoints require authentication
                 .anyRequest().authenticated()
             )
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -101,7 +106,7 @@ public class WebSecurityConfig {
                 .accessDeniedHandler(new AccessDeniedHandler() {
                     @Override
                     public void handle(HttpServletRequest request, HttpServletResponse response,
-                                       AccessDeniedException accessDeniedException)
+                                    AccessDeniedException accessDeniedException)
                             throws IOException, ServletException {
                         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                         response.setContentType("application/json");
@@ -109,8 +114,8 @@ public class WebSecurityConfig {
                     }
                 })
             )
-            .formLogin(form -> form.disable())  // ✅ DISABLE form login untuk API
-            .httpBasic(basic -> basic.disable());  // ✅ DISABLE basic auth untuk API
+            .formLogin(form -> form.disable())
+            .httpBasic(basic -> basic.disable());
         return http.build();
     }
  

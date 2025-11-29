@@ -20,4 +20,6 @@ public interface PackageRestService {
     ProcessPackageResponseDTO processPackage(String packageId);
     // New method for payment confirmation (called by external Billing service)
     Package confirmPayment(ConfirmPaymentRequestDTO requestDTO);
+    // Get all processed packages for specific user (called by external Billing service)
+    List<PackageResponseDTO> getProcessedPackagesByUserId(String userId);
 }

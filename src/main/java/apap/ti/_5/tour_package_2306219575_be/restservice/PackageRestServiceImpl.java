@@ -472,6 +472,26 @@ public class PackageRestServiceImpl implements PackageRestService {
         }
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<PackageResponseDTO> getProcessedPackagesByUserId(String userId) {
+        // Get all packages for the user that have been processed (have billId)
+        // Exclude deleted and pending packages
+        List<Package> packages = packageDb.findAll().stream()
+                .filter(pkg -> userId.equals(pkg.getUserId()))
+                .filter(pkg -> pkg.getBillId() != null)
+                .filter(pkg -> !"Pending".equals(pkg.getStatus()))
+                .collect(Collectors.toList());
+        
+        if (packages.isEmpty()) {
+            throw new IllegalArgumentException("No processed packages found for user: " + userId);
+        }
+        
+        return packages.stream()
+                .map(this::convertToPackageResponseDTO)
+                .collect(Collectors.toList());
+    }
+
     // Helper methods
     private PackageResponseDTO convertToPackageResponseDTO(Package packageEntity) {
         return PackageResponseDTO.builder()

@@ -253,6 +253,42 @@ public class PackageRestController {
     }
 
     /**
+     * Get Processed Packages by User ID - for external Billing microservice
+     * Authentication: X-API-Key header (validated by ApiKeyAuthFilter)
+     * Returns all packages that have been processed (have billId) for a specific user
+     * Excludes deleted and pending packages
+     */
+    @GetMapping("/user/{userId}/processed")
+    public ResponseEntity<BaseResponseDTO<List<PackageResponseDTO>>> getProcessedPackagesByUserId(
+            @PathVariable String userId) {
+        try {
+            List<PackageResponseDTO> packages = packageRestService.getProcessedPackagesByUserId(userId);
+            
+            BaseResponseDTO<List<PackageResponseDTO>> response = new BaseResponseDTO<>();
+            response.setStatus(HttpStatus.OK.value());
+            response.setMessage("Successfully retrieved processed packages for user");
+            response.setData(packages);
+            response.setTimestamp(Date.from(LocalDateTime.now().atZone(ZoneId.systemDefault()).toInstant()));
+            
+            return ResponseEntity.ok(response);
+        } catch (IllegalArgumentException e) {
+            BaseResponseDTO<List<PackageResponseDTO>> response = new BaseResponseDTO<>();
+            response.setStatus(HttpStatus.NOT_FOUND.value());
+            response.setMessage(e.getMessage());
+            response.setTimestamp(Date.from(LocalDateTime.now().atZone(ZoneId.systemDefault()).toInstant()));
+            
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        } catch (Exception e) {
+            BaseResponseDTO<List<PackageResponseDTO>> response = new BaseResponseDTO<>();
+            response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
+            response.setMessage("Failed to retrieve processed packages: " + e.getMessage());
+            response.setTimestamp(Date.from(LocalDateTime.now().atZone(ZoneId.systemDefault()).toInstant()));
+            
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    /**
      * Payment Confirmation Endpoint for external Billing microservice
      * Authentication: X-API-Key header (validated by ApiKeyAuthFilter)
      * Updates package payment status from "Waiting for Payment" to "Payment Confirmed"
