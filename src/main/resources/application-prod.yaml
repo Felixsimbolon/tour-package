@@ -1,5 +1,12 @@
 server:
     forward-headers-strategy: framework
+    servlet:
+        session:
+            cookie:
+                domain: .hafizmuh.site
+                path: /
+                same-site: lax
+                http-only: true
 
 spring:
     config:
