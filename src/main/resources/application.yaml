@@ -36,3 +36,5 @@ springdoc:
     display-request-duration: true
     show-extensions: true
     show-common-extensions: true
+  packages-to-scan: apap.ti._5.tour_package_2306219575_be.restcontroller
+  paths-to-match: /api/**
