@@ -48,23 +48,32 @@ public class WebSecurityConfig {
 
     @Autowired
     private ApiKeyAuthFilter apiKeyAuthFilter;
+
+    // CORS allowed origins from environment variable (GitLab CI/CD secret)
+    // Default: * (allow all origins)
+    @Value("${CORS_ALLOWED_ORIGINS:*}")
+    private String corsAllowedOrigins;
  
     // ===================== CORS CONFIGURATION =====================
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
         
-        // Allow localhost and common development ports
-        configuration.setAllowedOriginPatterns(Arrays.asList(
-            "http://localhost:*", 
-            "http://127.0.0.1:*",
-            "http://localhost",
-            "http://127.0.0.1"
-        ));
+        // Parse CORS_ALLOWED_ORIGINS from environment variable
+        // Can be "*" for all origins, or comma-separated list like "http://localhost:3000,https://example.com"
+        if ("*".equals(corsAllowedOrigins)) {
+            // Allow all origins (use patterns to support credentials)
+            configuration.setAllowedOriginPatterns(Arrays.asList("*"));
+            configuration.setAllowCredentials(true);
+        } else {
+            // Parse comma-separated origins
+            String[] origins = corsAllowedOrigins.split(",");
+            configuration.setAllowedOriginPatterns(Arrays.asList(origins));
+            configuration.setAllowCredentials(true);
+        }
         
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
         configuration.setAllowedHeaders(Arrays.asList("*"));
-        configuration.setAllowCredentials(true);  // ✅ IMPORTANT: Allow cookies/credentials
         configuration.setExposedHeaders(Arrays.asList("Authorization", "Set-Cookie"));
         
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

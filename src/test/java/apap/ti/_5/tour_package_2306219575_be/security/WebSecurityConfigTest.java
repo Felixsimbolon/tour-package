@@ -12,6 +12,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 
@@ -38,6 +39,12 @@ class WebSecurityConfigTest {
     @DisplayName("CORS Configuration Tests")
     class CorsConfigurationTests {
 
+        @BeforeEach
+        void setUp() {
+            // Set default CORS allowed origins to "*" for testing
+            ReflectionTestUtils.setField(webSecurityConfig, "corsAllowedOrigins", "*");
+        }
+
         @Test
         @DisplayName("Should create CorsConfigurationSource bean")
         void corsConfigurationSource_ShouldReturnBean() {
@@ -47,17 +54,32 @@ class WebSecurityConfigTest {
         }
 
         @Test
-        @DisplayName("Should configure allowed origin patterns for localhost")
-        void corsConfigurationSource_ShouldAllowLocalhostOrigins() {
+        @DisplayName("Should allow all origins when CORS_ALLOWED_ORIGINS is *")
+        void corsConfigurationSource_ShouldAllowAllOrigins_WhenWildcard() {
+            ReflectionTestUtils.setField(webSecurityConfig, "corsAllowedOrigins", "*");
+            
             CorsConfigurationSource corsSource = webSecurityConfig.corsConfigurationSource();
             CorsConfiguration corsConfig = corsSource.getCorsConfiguration(null);
 
             assertNotNull(corsConfig);
             assertNotNull(corsConfig.getAllowedOriginPatterns());
-            assertTrue(corsConfig.getAllowedOriginPatterns().contains("http://localhost:*"));
-            assertTrue(corsConfig.getAllowedOriginPatterns().contains("http://127.0.0.1:*"));
-            assertTrue(corsConfig.getAllowedOriginPatterns().contains("http://localhost"));
-            assertTrue(corsConfig.getAllowedOriginPatterns().contains("http://127.0.0.1"));
+            assertTrue(corsConfig.getAllowedOriginPatterns().contains("*"));
+        }
+
+        @Test
+        @DisplayName("Should parse comma-separated origins from environment variable")
+        void corsConfigurationSource_ShouldParseCommaSeparatedOrigins() {
+            ReflectionTestUtils.setField(webSecurityConfig, "corsAllowedOrigins", 
+                "http://localhost:3000,https://example.com,https://app.example.com");
+            
+            CorsConfigurationSource corsSource = webSecurityConfig.corsConfigurationSource();
+            CorsConfiguration corsConfig = corsSource.getCorsConfiguration(null);
+
+            assertNotNull(corsConfig);
+            assertNotNull(corsConfig.getAllowedOriginPatterns());
+            assertTrue(corsConfig.getAllowedOriginPatterns().contains("http://localhost:3000"));
+            assertTrue(corsConfig.getAllowedOriginPatterns().contains("https://example.com"));
+            assertTrue(corsConfig.getAllowedOriginPatterns().contains("https://app.example.com"));
         }
 
         @Test
