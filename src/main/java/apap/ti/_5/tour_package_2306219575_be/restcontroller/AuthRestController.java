@@ -5,8 +5,6 @@ import java.time.ZoneId;
 import java.util.Date;
 
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -22,7 +20,6 @@ import org.springframework.web.server.ResponseStatusException;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.security.LoginJwtRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.security.RegisterRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.BaseResponseDTO;
-import apap.ti._5.tour_package_2306219575_be.restdto.response.ErrorResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.security.LoginJwtResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.security.RegisterResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restservice.EndUserRestService;
@@ -55,12 +52,9 @@ public class AuthRestController {
      */
     @Operation(summary = "Register a new user", description = "Create a new user account")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "201", description = "User registered successfully",
-            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
-        @ApiResponse(responseCode = "400", description = "Invalid request data",
-            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
-        @ApiResponse(responseCode = "500", description = "Internal server error",
-            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
+        @ApiResponse(responseCode = "201", description = "User registered successfully"),
+        @ApiResponse(responseCode = "400", description = "Invalid request data"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @PostMapping("/register")
     public ResponseEntity<BaseResponseDTO<RegisterResponseDTO>> register(
@@ -100,12 +94,9 @@ public class AuthRestController {
      */
     @Operation(summary = "User login", description = "Authenticate user and return JWT token in HTTP-only cookie")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Login successful",
-            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
-        @ApiResponse(responseCode = "400", description = "Invalid request data",
-            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
-        @ApiResponse(responseCode = "401", description = "Invalid credentials",
-            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
+        @ApiResponse(responseCode = "200", description = "Login successful"),
+        @ApiResponse(responseCode = "400", description = "Invalid request data"),
+        @ApiResponse(responseCode = "401", description = "Invalid credentials")
     })
     @PostMapping("/login")
     public ResponseEntity<BaseResponseDTO<LoginJwtResponseDTO>> login(
@@ -158,10 +149,8 @@ public class AuthRestController {
      */
     @Operation(summary = "User logout", description = "Clear JWT cookie and logout user")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Logout successful",
-            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
-        @ApiResponse(responseCode = "500", description = "Internal server error",
-            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
+        @ApiResponse(responseCode = "200", description = "Logout successful"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @PostMapping("/logout")
     public ResponseEntity<BaseResponseDTO<Object>> logout(HttpServletResponse response) {
@@ -199,10 +188,8 @@ public class AuthRestController {
      */
     @Operation(summary = "Validate JWT token", description = "Check if JWT token is valid and extract user information")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Token is valid",
-            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
-        @ApiResponse(responseCode = "401", description = "Invalid or expired token",
-            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
+        @ApiResponse(responseCode = "200", description = "Token is valid"),
+        @ApiResponse(responseCode = "401", description = "Invalid or expired token")
     })
     @PostMapping("/validate-token")
     public ResponseEntity<BaseResponseDTO<Map<String, Object>>> validateToken(HttpServletRequest request) {

@@ -8,12 +8,9 @@ import apap.ti._5.tour_package_2306219575_be.restservice.OrderedQuantityRestServ
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import apap.ti._5.tour_package_2306219575_be.restdto.response.ErrorResponseDTO;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -40,14 +37,10 @@ public class OrderedQuantityRestController {
 
     @Operation(summary = "Get ordered activities by plan", description = "Retrieve all ordered activities for a specific plan")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Ordered activities retrieved successfully",
-            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
-        @ApiResponse(responseCode = "403", description = "Access denied",
-            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
-        @ApiResponse(responseCode = "404", description = "Plan not found",
-            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
-        @ApiResponse(responseCode = "500", description = "Internal server error",
-            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
+        @ApiResponse(responseCode = "200", description = "Ordered activities retrieved successfully"),
+        @ApiResponse(responseCode = "403", description = "Access denied"),
+        @ApiResponse(responseCode = "404", description = "Plan not found"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @GetMapping("/plan/{planId}")
@@ -76,14 +69,10 @@ public class OrderedQuantityRestController {
 
     @Operation(summary = "Add activity to plan", description = "Add a new ordered activity to a plan")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "201", description = "Activity added to plan successfully",
-            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
-        @ApiResponse(responseCode = "400", description = "Invalid request data",
-            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
-        @ApiResponse(responseCode = "403", description = "Access denied",
-            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
-        @ApiResponse(responseCode = "500", description = "Internal server error",
-            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
+        @ApiResponse(responseCode = "201", description = "Activity added to plan successfully"),
+        @ApiResponse(responseCode = "400", description = "Invalid request data"),
+        @ApiResponse(responseCode = "403", description = "Access denied"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @PostMapping("/create")
@@ -120,16 +109,11 @@ public class OrderedQuantityRestController {
 
     @Operation(summary = "Update ordered activity", description = "Update the quantity of an ordered activity")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Ordered quantity updated successfully",
-            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
-        @ApiResponse(responseCode = "400", description = "Invalid request data",
-            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
-        @ApiResponse(responseCode = "403", description = "Access denied",
-            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
-        @ApiResponse(responseCode = "404", description = "Ordered activity not found",
-            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
-        @ApiResponse(responseCode = "500", description = "Internal server error",
-            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
+        @ApiResponse(responseCode = "200", description = "Ordered quantity updated successfully"),
+        @ApiResponse(responseCode = "400", description = "Invalid request data"),
+        @ApiResponse(responseCode = "403", description = "Access denied"),
+        @ApiResponse(responseCode = "404", description = "Ordered activity not found"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @PutMapping("/{id}/edit")
@@ -167,14 +151,10 @@ public class OrderedQuantityRestController {
 
     @Operation(summary = "Delete ordered activity", description = "Soft delete an ordered activity from a plan")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Ordered quantity deleted successfully",
-            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
-        @ApiResponse(responseCode = "400", description = "Invalid request or ordered activity not found",
-            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
-        @ApiResponse(responseCode = "403", description = "Access denied",
-            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
-        @ApiResponse(responseCode = "500", description = "Internal server error",
-            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
+        @ApiResponse(responseCode = "200", description = "Ordered quantity deleted successfully"),
+        @ApiResponse(responseCode = "400", description = "Invalid request or ordered activity not found"),
+        @ApiResponse(responseCode = "403", description = "Access denied"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @DeleteMapping("/{id}/delete")
@@ -210,12 +190,9 @@ public class OrderedQuantityRestController {
     }
     @Operation(summary = "Get ordered activity by ID", description = "Retrieve a specific ordered activity by its ID")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Ordered quantity retrieved successfully",
-            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
-        @ApiResponse(responseCode = "403", description = "Access denied",
-            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
-        @ApiResponse(responseCode = "404", description = "Ordered activity not found",
-            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
+        @ApiResponse(responseCode = "200", description = "Ordered quantity retrieved successfully"),
+        @ApiResponse(responseCode = "403", description = "Access denied"),
+        @ApiResponse(responseCode = "404", description = "Ordered activity not found")
     })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @GetMapping("/{orderedQuantityId}")
