@@ -2,6 +2,7 @@ package apap.ti._5.tour_package_2306219575_be.restservice;
 
 import apap.ti._5.tour_package_2306219575_be.restdto.external.BaseResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.external.BillResponseDTO;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,17 +29,43 @@ public class ExternalApiService {
     @Value("${external.billing-service-url:http://2306211660-be.hafizmuh.site}")
     private String billingServiceUrl;
 
+    private static final String JWT_COOKIE_NAME = "JWT_TOKEN";
+
     private HttpHeaders createHeaders() {
         HttpHeaders headers = new HttpHeaders();
         headers.set("Content-Type", "application/json");
 
-        // Get token from current HTTP request
+        // Get token from current HTTP request (either from Cookie or Authorization header)
         ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
         if (attributes != null) {
             HttpServletRequest request = attributes.getRequest();
-            String authHeader = request.getHeader("Authorization");
-            if (authHeader != null && authHeader.startsWith("Bearer ")) {
-                headers.set("Authorization", authHeader);
+            
+            String jwt = null;
+            
+            // First, try to get JWT from Cookie (primary method)
+            if (request.getCookies() != null) {
+                for (Cookie cookie : request.getCookies()) {
+                    if (JWT_COOKIE_NAME.equals(cookie.getName())) {
+                        jwt = cookie.getValue();
+                        break;
+                    }
+                }
+            }
+            
+            // Fallback: try Authorization header
+            if (jwt == null) {
+                String authHeader = request.getHeader("Authorization");
+                if (authHeader != null && authHeader.startsWith("Bearer ")) {
+                    jwt = authHeader.substring(7);
+                }
+            }
+            
+            // Set Authorization header for external API call
+            if (jwt != null && !jwt.isEmpty()) {
+                headers.set("Authorization", "Bearer " + jwt);
+                System.out.println("[ExternalApiService] JWT token found and added to headers");
+            } else {
+                System.out.println("[ExternalApiService] WARNING: No JWT token found in cookies or headers");
             }
         }
 
