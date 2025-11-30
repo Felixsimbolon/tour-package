@@ -6,6 +6,12 @@ import apap.ti._5.tour_package_2306219575_be.restdto.response.statistics.Statist
 import apap.ti._5.tour_package_2306219575_be.restdto.response.statistics.YearlyRevenueResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restservice.StatisticsRestService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +26,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/statistics")
+@Tag(name = "Statistics", description = "Revenue statistics and analytics APIs")
 public class StatisticsRestController {
 
     private final StatisticsRestService statisticsRestService;
@@ -28,11 +35,18 @@ public class StatisticsRestController {
         this.statisticsRestService = statisticsRestService;
     }
 
+    @Operation(summary = "Get revenue statistics", description = "Get revenue statistics by year and optional month")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Statistics retrieved successfully"),
+        @ApiResponse(responseCode = "400", description = "Invalid month value"),
+        @ApiResponse(responseCode = "403", description = "Access denied"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Tour Package Vendor')")
     @GetMapping("/revenue")
     public ResponseEntity<BaseResponseDTO<StatisticsResponseDTO>> getRevenue(
-            @RequestParam(required = true) Integer year,
-            @RequestParam(required = false) Integer month) {
+            @Parameter(description = "Year for statistics") @RequestParam(required = true) Integer year,
+            @Parameter(description = "Month for statistics (1-12, optional)") @RequestParam(required = false) Integer month) {
         try {
             // Validasi month range
             if (month != null && (month < 1 || month > 12)) {
@@ -66,9 +80,15 @@ public class StatisticsRestController {
     }
 
     // New endpoint: Get yearly revenue breakdown by month
+    @Operation(summary = "Get yearly revenue", description = "Retrieve yearly revenue breakdown by month")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Yearly revenue retrieved successfully"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Tour Package Vendor')")
     @GetMapping("/revenue/yearly/{year}")
-    public ResponseEntity<BaseResponseDTO<List<YearlyRevenueResponseDTO>>> getYearlyRevenue(@PathVariable Integer year) {
+    public ResponseEntity<BaseResponseDTO<List<YearlyRevenueResponseDTO>>> getYearlyRevenue(
+            @Parameter(description = "Year for revenue data") @PathVariable Integer year) {
         try {
             List<YearlyRevenueResponseDTO> yearlyRevenue = statisticsRestService.getYearlyRevenue(year);
             
@@ -91,11 +111,17 @@ public class StatisticsRestController {
     }
 
     // New endpoint: Get monthly revenue breakdown by activityType
+    @Operation(summary = "Get monthly revenue", description = "Retrieve monthly revenue breakdown by activity type")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Monthly revenue retrieved successfully"),
+        @ApiResponse(responseCode = "400", description = "Invalid month value"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Tour Package Vendor')")
     @GetMapping("/revenue/monthly/{year}/{month}")
     public ResponseEntity<BaseResponseDTO<MonthlyRevenueResponseDTO>> getMonthlyRevenue(
-            @PathVariable Integer year,
-            @PathVariable Integer month) {
+            @Parameter(description = "Year for revenue data") @PathVariable Integer year,
+            @Parameter(description = "Month for revenue data (1-12)") @PathVariable Integer month) {
         try {
             // Validasi month range
             if (month < 1 || month > 12) {

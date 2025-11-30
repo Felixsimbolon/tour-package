@@ -6,6 +6,12 @@ import apap.ti._5.tour_package_2306219575_be.restdto.response.BaseResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.orderedquantity.OrderedQuantityResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restservice.OrderedQuantityRestService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +26,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/ordered-activities")
+@Tag(name = "Ordered Activity", description = "APIs for managing ordered activities in plans")
 public class OrderedQuantityRestController {
 
     private final OrderedQuantityRestService orderedQuantityRestService;
@@ -28,9 +35,16 @@ public class OrderedQuantityRestController {
         this.orderedQuantityRestService = orderedQuantityRestService;
     }
 
+    @Operation(summary = "Get ordered activities by plan", description = "Retrieve all ordered activities for a specific plan")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Ordered activities retrieved successfully"),
+        @ApiResponse(responseCode = "404", description = "Plan not found"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @GetMapping("/plan/{planId}")
-    public ResponseEntity<BaseResponseDTO<List<OrderedQuantityResponseDTO>>> getOrderedActivitiesByPlan(@PathVariable UUID planId) {
+    public ResponseEntity<BaseResponseDTO<List<OrderedQuantityResponseDTO>>> getOrderedActivitiesByPlan(
+            @Parameter(description = "Plan ID (UUID)") @PathVariable UUID planId) {
         try {
             List<OrderedQuantityResponseDTO> orderedActivities = orderedQuantityRestService.getOrderedActivitiesByPlan(planId);
             
@@ -52,6 +66,12 @@ public class OrderedQuantityRestController {
         }
     }
 
+    @Operation(summary = "Add activity to plan", description = "Add a new ordered activity to a plan")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "201", description = "Activity added to plan successfully"),
+        @ApiResponse(responseCode = "400", description = "Invalid request data"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @PostMapping("/create")
     public ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> addOrderedQuantityToPlan(
@@ -85,10 +105,17 @@ public class OrderedQuantityRestController {
         }
     }
 
+    @Operation(summary = "Update ordered activity", description = "Update the quantity of an ordered activity")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Ordered quantity updated successfully"),
+        @ApiResponse(responseCode = "400", description = "Invalid request data"),
+        @ApiResponse(responseCode = "404", description = "Ordered activity not found"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @PutMapping("/{id}/edit")
     public ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> updateOrderedQuantity(
-            @PathVariable UUID id,
+            @Parameter(description = "Ordered activity ID (UUID)") @PathVariable UUID id,
             @RequestBody UpdateOrderedQuantityRequestDTO requestDTO) {
         try {
             OrderedQuantityResponseDTO result = orderedQuantityRestService.updateOrderedQuantity(id, requestDTO);
@@ -119,9 +146,17 @@ public class OrderedQuantityRestController {
         }
     }
 
+    @Operation(summary = "Delete ordered activity", description = "Soft delete an ordered activity from a plan")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Ordered quantity deleted successfully"),
+        @ApiResponse(responseCode = "400", description = "Invalid request or ordered activity not found"),
+        @ApiResponse(responseCode = "403", description = "Access denied"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @DeleteMapping("/{id}/delete")
-    public ResponseEntity<BaseResponseDTO<Void>> deleteOrderedQuantity(@PathVariable UUID id) {
+    public ResponseEntity<BaseResponseDTO<Void>> deleteOrderedQuantity(
+            @Parameter(description = "Ordered activity ID (UUID)") @PathVariable UUID id) {
         try {
             orderedQuantityRestService.deleteOrderedQuantity(id);
             
@@ -150,10 +185,16 @@ public class OrderedQuantityRestController {
             return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
+    @Operation(summary = "Get ordered activity by ID", description = "Retrieve a specific ordered activity by its ID")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Ordered quantity retrieved successfully"),
+        @ApiResponse(responseCode = "404", description = "Ordered activity not found"),
+        @ApiResponse(responseCode = "403", description = "Access denied")
+    })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @GetMapping("/{orderedQuantityId}")
     public ResponseEntity<BaseResponseDTO<OrderedQuantityResponseDTO>> getOrderedQuantityById(
-            @PathVariable UUID orderedQuantityId) {
+            @Parameter(description = "Ordered activity ID (UUID)") @PathVariable UUID orderedQuantityId) {
         // Need to implement in service
         var result = orderedQuantityRestService.getOrderedQuantityById(orderedQuantityId);
         var response = new BaseResponseDTO<>(

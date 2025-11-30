@@ -18,3 +18,12 @@ tour-package-be-2:
         jwtExpirationMs: 86400000
         api: 
             key: ${API_KEY}
+
+# Swagger/OpenAPI Configuration
+springdoc:
+    api-docs:
+        enabled: true
+        path: /v3/api-docs
+    swagger-ui:
+        enabled: true
+        path: /swagger-ui.html

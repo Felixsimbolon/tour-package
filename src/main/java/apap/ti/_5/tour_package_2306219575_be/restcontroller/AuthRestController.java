@@ -4,6 +4,11 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Date;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -29,6 +34,7 @@ import java.util.HashMap;
 
 @RestController
 @RequestMapping("/api/auth")
+@Tag(name = "Authentication", description = "Authentication and authorization APIs")
 public class AuthRestController {
     
     @Autowired
@@ -44,6 +50,12 @@ public class AuthRestController {
      * Register endpoint
      * POST /api/auth/register
      */
+    @Operation(summary = "Register a new user", description = "Create a new user account")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "201", description = "User registered successfully"),
+        @ApiResponse(responseCode = "400", description = "Invalid request data"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @PostMapping("/register")
     public ResponseEntity<BaseResponseDTO<RegisterResponseDTO>> register(
             @Valid @RequestBody RegisterRequestDTO request,
@@ -80,6 +92,12 @@ public class AuthRestController {
      * Login endpoint - Sets JWT token in HTTP-only cookie
      * POST /api/auth/login
      */
+    @Operation(summary = "User login", description = "Authenticate user and return JWT token in HTTP-only cookie")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Login successful"),
+        @ApiResponse(responseCode = "400", description = "Invalid request data"),
+        @ApiResponse(responseCode = "401", description = "Invalid credentials")
+    })
     @PostMapping("/login")
     public ResponseEntity<BaseResponseDTO<LoginJwtResponseDTO>> login(
             @Valid @RequestBody LoginJwtRequestDTO request,
@@ -129,6 +147,11 @@ public class AuthRestController {
      * Logout endpoint - Clears JWT cookie
      * POST /api/auth/logout
      */
+    @Operation(summary = "User logout", description = "Clear JWT cookie and logout user")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Logout successful"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @PostMapping("/logout")
     public ResponseEntity<BaseResponseDTO<Object>> logout(HttpServletResponse response) {
         try {
@@ -163,6 +186,11 @@ public class AuthRestController {
      * POST /api/auth/validate-token
      * Accepts token in cookie or Authorization header
      */
+    @Operation(summary = "Validate JWT token", description = "Check if JWT token is valid and extract user information")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Token is valid"),
+        @ApiResponse(responseCode = "401", description = "Invalid or expired token")
+    })
     @PostMapping("/validate-token")
     public ResponseEntity<BaseResponseDTO<Map<String, Object>>> validateToken(HttpServletRequest request) {
         try {

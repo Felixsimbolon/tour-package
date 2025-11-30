@@ -8,6 +8,13 @@ import apap.ti._5.tour_package_2306219575_be.restdto.response.packagedto.Package
 import apap.ti._5.tour_package_2306219575_be.restdto.response.packagedto.PackageResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.packagedto.ProcessPackageResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restservice.PackageRestService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,6 +29,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/package")
+@Tag(name = "Package", description = "Tour package management APIs")
 public class PackageRestController {
 
     private final PackageRestService packageRestService;
@@ -30,6 +38,12 @@ public class PackageRestController {
         this.packageRestService = packageRestService;
     }
 
+    @Operation(summary = "Create a new package", description = "Create a new tour package")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "201", description = "Package created successfully"),
+        @ApiResponse(responseCode = "400", description = "Invalid request data"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @PostMapping("/create")
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     public ResponseEntity<BaseResponseDTO<Package>> createPackage(
@@ -61,6 +75,12 @@ public class PackageRestController {
         }
     }
 
+    @Operation(summary = "Get all packages", description = "Retrieve all tour packages")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Packages retrieved successfully"),
+        @ApiResponse(responseCode = "404", description = "No packages found"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @GetMapping("")
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     public ResponseEntity<BaseResponseDTO<List<PackageResponseDTO>>> getAllPackages() {
@@ -91,9 +111,16 @@ public class PackageRestController {
         }
     }
 
+    @Operation(summary = "Get package by ID", description = "Retrieve package details by ID")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Package retrieved successfully"),
+        @ApiResponse(responseCode = "404", description = "Package not found"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
-    public ResponseEntity<BaseResponseDTO<PackageDetailResponseDTO>> getPackageById(@PathVariable String id) {
+    public ResponseEntity<BaseResponseDTO<PackageDetailResponseDTO>> getPackageById(
+            @Parameter(description = "Package ID") @PathVariable String id) {
         try {
             PackageDetailResponseDTO packageDetail = packageRestService.getPackageById(id);
             
@@ -121,9 +148,16 @@ public class PackageRestController {
         }
     }
 
+    @Operation(summary = "Delete package", description = "Soft delete a package by ID")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Package deleted successfully"),
+        @ApiResponse(responseCode = "400", description = "Invalid package ID"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @DeleteMapping("/{id}/delete")
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
-    public ResponseEntity<BaseResponseDTO<Package>> deletePackage(@PathVariable String id) {
+    public ResponseEntity<BaseResponseDTO<Package>> deletePackage(
+            @Parameter(description = "Package ID") @PathVariable String id) {
         try {
             Package deletedPackage = packageRestService.deletePackage(id);
             
@@ -150,9 +184,16 @@ public class PackageRestController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
     }
+    @Operation(summary = "Get package for editing", description = "Retrieve package data for edit form")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Package retrieved successfully"),
+        @ApiResponse(responseCode = "404", description = "Package not found"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @GetMapping("/{id}/edit")
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
-    public ResponseEntity<BaseResponseDTO<PackageDetailResponseDTO>> getPackageForEdit(@PathVariable String id) {
+    public ResponseEntity<BaseResponseDTO<PackageDetailResponseDTO>> getPackageForEdit(
+            @Parameter(description = "Package ID") @PathVariable String id) {
         try {
             PackageDetailResponseDTO packageDetail = packageRestService.getPackageById(id);
             
@@ -180,10 +221,16 @@ public class PackageRestController {
         }
     }
 
+    @Operation(summary = "Update package", description = "Update an existing package")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Package updated successfully"),
+        @ApiResponse(responseCode = "400", description = "Invalid request data"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @PutMapping("/{id}/edit")
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     public ResponseEntity<BaseResponseDTO<Package>> updatePackage(
-            @PathVariable String id,
+            @Parameter(description = "Package ID") @PathVariable String id,
             @Valid @RequestBody UpdatePackageRequestDTO requestDTO) {
         try {
             Package updatedPackage = packageRestService.updatePackage(id, requestDTO);
@@ -212,9 +259,17 @@ public class PackageRestController {
         }
     }
     // NEW ENDPOINT: Process Package (Customer only)
+    @Operation(summary = "Process package", description = "Process package and generate bill (Customer only)")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Package processed successfully"),
+        @ApiResponse(responseCode = "400", description = "Invalid package state"),
+        @ApiResponse(responseCode = "404", description = "Package not found"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @PutMapping("/{id}/process")
-    @PreAuthorize("hasAnyAuthority('Customer')")  // ✅ Pakai hasAnyAuthority untuk multiple roles
-    public ResponseEntity<BaseResponseDTO<ProcessPackageResponseDTO>> processPackage(@PathVariable String id) {
+    @PreAuthorize("hasAnyAuthority('Customer')")
+    public ResponseEntity<BaseResponseDTO<ProcessPackageResponseDTO>> processPackage(
+            @Parameter(description = "Package ID") @PathVariable String id) {
         try {
             ProcessPackageResponseDTO result = packageRestService.processPackage(id);
             
@@ -258,9 +313,15 @@ public class PackageRestController {
      * Returns all packages that have been processed (have billId) for a specific user
      * Excludes deleted and pending packages
      */
+    @Operation(summary = "Get processed packages by user ID", description = "Retrieve all processed packages for a specific user (API Key required)")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Packages retrieved successfully"),
+        @ApiResponse(responseCode = "404", description = "User not found"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @GetMapping("/user/{userId}/processed")
     public ResponseEntity<BaseResponseDTO<List<PackageResponseDTO>>> getProcessedPackagesByUserId(
-            @PathVariable String userId) {
+            @Parameter(description = "User ID (UUID)") @PathVariable String userId) {
         try {
             List<PackageResponseDTO> packages = packageRestService.getProcessedPackagesByUserId(userId);
             
@@ -293,6 +354,13 @@ public class PackageRestController {
      * Authentication: X-API-Key header (validated by ApiKeyAuthFilter)
      * Updates package payment status from "Waiting for Payment" to "Payment Confirmed"
      */
+    @Operation(summary = "Confirm payment", description = "Confirm payment for a package (API Key required)")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Payment confirmed successfully"),
+        @ApiResponse(responseCode = "400", description = "Invalid package state"),
+        @ApiResponse(responseCode = "404", description = "Package not found"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @PostMapping("/payment/confirm")
     public ResponseEntity<BaseResponseDTO<Package>> confirmPayment(
             @Valid @RequestBody apap.ti._5.tour_package_2306219575_be.restdto.request.packagedto.ConfirmPaymentRequestDTO requestDTO) {

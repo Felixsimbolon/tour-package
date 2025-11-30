@@ -4,6 +4,13 @@ import apap.ti._5.tour_package_2306219575_be.restdto.response.BaseResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.wilayah.ProvinceResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.wilayah.RegencyResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restservice.WilayahRestService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,6 +22,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/wilayah")
+@Tag(name = "Wilayah", description = "Indonesian region (provinces and regencies) APIs")
 public class WilayahRestController {
 
     private final WilayahRestService wilayahRestService;
@@ -23,6 +31,11 @@ public class WilayahRestController {
         this.wilayahRestService = wilayahRestService;
     }
 
+    @Operation(summary = "Get all provinces", description = "Retrieve all Indonesian provinces")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Provinces retrieved successfully"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @GetMapping("/provinces")
     public ResponseEntity<BaseResponseDTO<List<ProvinceResponseDTO>>> getProvinces() {
         try {
@@ -45,9 +58,14 @@ public class WilayahRestController {
         }
     }
 
+    @Operation(summary = "Get regencies by province", description = "Retrieve all regencies for a specific province")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Regencies retrieved successfully"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @GetMapping("/regencies/{provinceCode}")
     public ResponseEntity<BaseResponseDTO<List<RegencyResponseDTO>>> getRegencies(
-            @PathVariable String provinceCode) {
+            @Parameter(description = "Province code") @PathVariable String provinceCode) {
         try {
             List<RegencyResponseDTO> regencies = wilayahRestService.getRegencies(provinceCode);
             

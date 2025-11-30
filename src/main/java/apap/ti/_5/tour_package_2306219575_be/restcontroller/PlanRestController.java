@@ -7,6 +7,13 @@ import apap.ti._5.tour_package_2306219575_be.restdto.response.plan.CreatePlanRes
 import apap.ti._5.tour_package_2306219575_be.restdto.response.plan.PlanDetailResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.plan.PlanListResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restservice.PlanRestService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +28,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api")
+@Tag(name = "Plan", description = "Plan management APIs for tour packages")
 public class PlanRestController {
 
     private final PlanRestService planRestService;
@@ -29,10 +37,16 @@ public class PlanRestController {
         this.planRestService = planRestService;
     }
 
+    @Operation(summary = "Create a new plan", description = "Create a new plan for a package")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "201", description = "Plan created successfully"),
+        @ApiResponse(responseCode = "400", description = "Invalid request data"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @PostMapping("/package/{packageId}/plans/create")
     public ResponseEntity<BaseResponseDTO<CreatePlanResponseDTO>> createPlan(
-            @PathVariable String packageId,
+            @Parameter(description = "Package ID") @PathVariable String packageId,
             @RequestBody CreatePlanRequestDTO requestDTO) {
         try {
             CreatePlanResponseDTO createdPlan = planRestService.createPlan(packageId, requestDTO);
@@ -61,10 +75,16 @@ public class PlanRestController {
         }
     }
 
+    @Operation(summary = "Get plans by package ID", description = "Retrieve all plans for a specific package")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Plans retrieved successfully"),
+        @ApiResponse(responseCode = "404", description = "Package not found"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @GetMapping("/package/{packageId}/plans")
     public ResponseEntity<BaseResponseDTO<List<PlanListResponseDTO>>> getPlansByPackageId(
-            @PathVariable String packageId) {
+            @Parameter(description = "Package ID") @PathVariable String packageId) {
         try {
             List<PlanListResponseDTO> plans = planRestService.getPlansByPackageId(packageId);
             
@@ -92,9 +112,16 @@ public class PlanRestController {
         }
     }
 
+    @Operation(summary = "Get plan by ID", description = "Retrieve plan details by plan ID")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Plan retrieved successfully"),
+        @ApiResponse(responseCode = "404", description = "Plan not found"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @GetMapping("/plans/{id}")
-    public ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> getPlanById(@PathVariable UUID id) {
+    public ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> getPlanById(
+            @Parameter(description = "Plan ID (UUID)") @PathVariable UUID id) {
         try {
             PlanDetailResponseDTO plan = planRestService.getPlanById(id);
             
@@ -122,9 +149,16 @@ public class PlanRestController {
         }
     }
 
+    @Operation(summary = "Get plan for editing", description = "Retrieve plan data for edit form")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Plan retrieved successfully"),
+        @ApiResponse(responseCode = "404", description = "Plan not found"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Tour Package Vendor','Customer')")
     @GetMapping("/plans/{id}/edit")
-    public ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> getPlanForEdit(@PathVariable UUID id) {
+    public ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> getPlanForEdit(
+            @Parameter(description = "Plan ID (UUID)") @PathVariable UUID id) {
         try {
             PlanDetailResponseDTO plan = planRestService.getPlanForEdit(id);
             
@@ -152,10 +186,16 @@ public class PlanRestController {
         }
     }
 
+    @Operation(summary = "Update plan", description = "Update an existing plan")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Plan updated successfully"),
+        @ApiResponse(responseCode = "400", description = "Invalid request data"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Tour Package Vendor','Customer')")
     @PutMapping("/plans/{id}/edit")
     public ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> updatePlan(
-            @PathVariable UUID id,
+            @Parameter(description = "Plan ID (UUID)") @PathVariable UUID id,
             @RequestBody UpdatePlanRequestDTO requestDTO) {
         try {
             PlanDetailResponseDTO updatedPlan = planRestService.updatePlan(id, requestDTO);
@@ -184,9 +224,16 @@ public class PlanRestController {
         }
     }
 
+    @Operation(summary = "Delete plan", description = "Soft delete a plan")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Plan deleted successfully"),
+        @ApiResponse(responseCode = "400", description = "Invalid plan ID"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Tour Package Vendor','Customer')")
     @DeleteMapping("/plans/{id}/delete")
-    public ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> deletePlan(@PathVariable UUID id) {
+    public ResponseEntity<BaseResponseDTO<PlanDetailResponseDTO>> deletePlan(
+            @Parameter(description = "Plan ID (UUID)") @PathVariable UUID id) {
         try {
             PlanDetailResponseDTO deletedPlan = planRestService.deletePlan(id);
             
@@ -215,10 +262,16 @@ public class PlanRestController {
     }
     // ...existing code...
 
+    @Operation(summary = "Get create plan form", description = "Retrieve form data for creating a new plan")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Form data retrieved successfully"),
+        @ApiResponse(responseCode = "400", description = "Invalid package ID or status"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @GetMapping("/package/{packageId}/plans/create")
     public ResponseEntity<BaseResponseDTO<CreatePlanResponseDTO>> getCreatePlanForm(
-            @PathVariable String packageId) {
+            @Parameter(description = "Package ID") @PathVariable String packageId) {
         try {
             // Validasi package exists dan status Pending
             CreatePlanResponseDTO formData = planRestService.getCreatePlanForm(packageId);
