@@ -63,6 +63,9 @@ public class OpenApiConfig {
     @Bean
     public OpenApiCustomizer responseExamplesCustomizer() {
         return openApi -> {
+            if (openApi.getPaths() == null) {
+                return;
+            }
             openApi.getPaths().values().forEach(pathItem -> {
                 pathItem.readOperations().forEach(operation -> {
                     if (operation.getResponses() != null) {

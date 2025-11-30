@@ -105,7 +105,7 @@ class PackageRestControllerTest {
                 .build();
 
         confirmPaymentRequest = new ConfirmPaymentRequestDTO();
-        confirmPaymentRequest.setBillId(UUID.randomUUID());
+        confirmPaymentRequest.setServiceReferenceId(packageId);
         confirmPaymentRequest.setCustomerId(userId);
     }
 
@@ -617,7 +617,7 @@ class PackageRestControllerTest {
                     .id("PKG-001")
                     .packageName("Bali Tour Package")
                     .status("Payment Confirmed")
-                    .billId(confirmPaymentRequest.getBillId())
+                    .userId(confirmPaymentRequest.getCustomerId())
                     .build();
             when(packageRestService.confirmPayment(any(ConfirmPaymentRequestDTO.class)))
                     .thenReturn(confirmedPackage);

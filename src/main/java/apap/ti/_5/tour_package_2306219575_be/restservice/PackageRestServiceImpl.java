@@ -424,14 +424,19 @@ public class PackageRestServiceImpl implements PackageRestService {
     @Transactional
     public Package confirmPayment(ConfirmPaymentRequestDTO requestDTO) {
         try {
-            // 1. Find package by billId and userId (customerId)
-            Package packageEntity = packageDb.findAll().stream()
-                    .filter(pkg -> requestDTO.getBillId().equals(pkg.getBillId()) && 
-                                   requestDTO.getCustomerId().equals(pkg.getUserId()))
-                    .findFirst()
+            // 1. Find package by serviceReferenceId (package ID) and validate customerId
+            String packageId = requestDTO.getServiceReferenceId();
+            String customerId = requestDTO.getCustomerId();
+            
+            Package packageEntity = packageDb.findByIdNotDeleted(packageId)
                     .orElseThrow(() -> new IllegalArgumentException(
-                        String.format("Package not found with billId: %s and customerId: %s", 
-                                    requestDTO.getBillId(), requestDTO.getCustomerId())));
+                        String.format("Package not found with id: %s", packageId)));
+            
+            // Validate that the package belongs to the customer
+            if (!customerId.equals(packageEntity.getUserId())) {
+                throw new IllegalArgumentException(
+                    String.format("Package %s does not belong to customer %s", packageId, customerId));
+            }
 
             // 2. Validate package status is "Waiting for Payment"
             if (!"Waiting for Payment".equals(packageEntity.getStatus())) {

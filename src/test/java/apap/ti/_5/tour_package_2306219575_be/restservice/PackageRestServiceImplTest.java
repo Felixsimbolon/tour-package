@@ -1015,16 +1015,15 @@ class PackageRestServiceImplTest {
         @DisplayName("Should confirm payment successfully")
         void confirmPayment_Success() {
             // Arrange
-            UUID billId = UUID.randomUUID();
-            Package pkg = createTestPackage("PKG-001", testCustomerUserId.toString(), "Waiting for Payment");
-            pkg.setBillId(billId);
+            String packageId = "PKG-001";
+            Package pkg = createTestPackage(packageId, testCustomerUserId.toString(), "Waiting for Payment");
             pkg.setPrice(500000L);
 
             ConfirmPaymentRequestDTO requestDTO = new ConfirmPaymentRequestDTO();
-            requestDTO.setBillId(billId);
+            requestDTO.setServiceReferenceId(packageId);
             requestDTO.setCustomerId(testCustomerUserId.toString());
 
-            when(packageDb.findAll()).thenReturn(Collections.singletonList(pkg));
+            when(packageDb.findByIdNotDeleted(packageId)).thenReturn(Optional.of(pkg));
             when(userDb.findById(testCustomerUserId)).thenReturn(Optional.of(customerUser));
             when(userDb.save(any(EndUser.class))).thenAnswer(i -> i.getArgument(0));
             when(packageDb.save(any(Package.class))).thenAnswer(i -> i.getArgument(0));
@@ -1042,12 +1041,12 @@ class PackageRestServiceImplTest {
         @DisplayName("Should throw exception when package not found")
         void confirmPayment_PackageNotFound_ThrowsException() {
             // Arrange
-            UUID billId = UUID.randomUUID();
+            String packageId = "PKG-NOTFOUND";
             ConfirmPaymentRequestDTO requestDTO = new ConfirmPaymentRequestDTO();
-            requestDTO.setBillId(billId);
+            requestDTO.setServiceReferenceId(packageId);
             requestDTO.setCustomerId(testCustomerUserId.toString());
 
-            when(packageDb.findAll()).thenReturn(Collections.emptyList());
+            when(packageDb.findByIdNotDeleted(packageId)).thenReturn(Optional.empty());
 
             // Act & Assert
             IllegalArgumentException exception = assertThrows(
@@ -1061,15 +1060,14 @@ class PackageRestServiceImplTest {
         @DisplayName("Should throw exception when package status is not Waiting for Payment")
         void confirmPayment_WrongStatus_ThrowsException() {
             // Arrange
-            UUID billId = UUID.randomUUID();
-            Package pkg = createTestPackage("PKG-001", testCustomerUserId.toString(), "Pending");
-            pkg.setBillId(billId);
+            String packageId = "PKG-001";
+            Package pkg = createTestPackage(packageId, testCustomerUserId.toString(), "Pending");
 
             ConfirmPaymentRequestDTO requestDTO = new ConfirmPaymentRequestDTO();
-            requestDTO.setBillId(billId);
+            requestDTO.setServiceReferenceId(packageId);
             requestDTO.setCustomerId(testCustomerUserId.toString());
 
-            when(packageDb.findAll()).thenReturn(Collections.singletonList(pkg));
+            when(packageDb.findByIdNotDeleted(packageId)).thenReturn(Optional.of(pkg));
 
             // Act & Assert
             IllegalStateException exception = assertThrows(
@@ -1083,16 +1081,15 @@ class PackageRestServiceImplTest {
         @DisplayName("Should throw exception when customer not found")
         void confirmPayment_CustomerNotFound_ThrowsException() {
             // Arrange
-            UUID billId = UUID.randomUUID();
-            Package pkg = createTestPackage("PKG-001", testCustomerUserId.toString(), "Waiting for Payment");
-            pkg.setBillId(billId);
+            String packageId = "PKG-001";
+            Package pkg = createTestPackage(packageId, testCustomerUserId.toString(), "Waiting for Payment");
             pkg.setPrice(500000L);
 
             ConfirmPaymentRequestDTO requestDTO = new ConfirmPaymentRequestDTO();
-            requestDTO.setBillId(billId);
+            requestDTO.setServiceReferenceId(packageId);
             requestDTO.setCustomerId(testCustomerUserId.toString());
 
-            when(packageDb.findAll()).thenReturn(Collections.singletonList(pkg));
+            when(packageDb.findByIdNotDeleted(packageId)).thenReturn(Optional.of(pkg));
             when(userDb.findById(testCustomerUserId)).thenReturn(Optional.empty());
 
             // Act & Assert
@@ -1107,16 +1104,15 @@ class PackageRestServiceImplTest {
         @DisplayName("Should throw exception when insufficient balance")
         void confirmPayment_InsufficientBalance_ThrowsException() {
             // Arrange
-            UUID billId = UUID.randomUUID();
-            Package pkg = createTestPackage("PKG-001", testCustomerUserId.toString(), "Waiting for Payment");
-            pkg.setBillId(billId);
+            String packageId = "PKG-001";
+            Package pkg = createTestPackage(packageId, testCustomerUserId.toString(), "Waiting for Payment");
             pkg.setPrice(2000000L); // More than customer saldo (1000000)
 
             ConfirmPaymentRequestDTO requestDTO = new ConfirmPaymentRequestDTO();
-            requestDTO.setBillId(billId);
+            requestDTO.setServiceReferenceId(packageId);
             requestDTO.setCustomerId(testCustomerUserId.toString());
 
-            when(packageDb.findAll()).thenReturn(Collections.singletonList(pkg));
+            when(packageDb.findByIdNotDeleted(packageId)).thenReturn(Optional.of(pkg));
             when(userDb.findById(testCustomerUserId)).thenReturn(Optional.of(customerUser));
 
             // Act & Assert
@@ -1131,9 +1127,8 @@ class PackageRestServiceImplTest {
         @DisplayName("Should throw exception when customer saldo is null")
         void confirmPayment_NullSaldo_ThrowsException() {
             // Arrange
-            UUID billId = UUID.randomUUID();
-            Package pkg = createTestPackage("PKG-001", testCustomerUserId.toString(), "Waiting for Payment");
-            pkg.setBillId(billId);
+            String packageId = "PKG-001";
+            Package pkg = createTestPackage(packageId, testCustomerUserId.toString(), "Waiting for Payment");
             pkg.setPrice(500000L);
 
             EndUser customerWithNullSaldo = EndUser.builder()
@@ -1143,10 +1138,10 @@ class PackageRestServiceImplTest {
                     .build();
 
             ConfirmPaymentRequestDTO requestDTO = new ConfirmPaymentRequestDTO();
-            requestDTO.setBillId(billId);
+            requestDTO.setServiceReferenceId(packageId);
             requestDTO.setCustomerId(testCustomerUserId.toString());
 
-            when(packageDb.findAll()).thenReturn(Collections.singletonList(pkg));
+            when(packageDb.findByIdNotDeleted(packageId)).thenReturn(Optional.of(pkg));
             when(userDb.findById(testCustomerUserId)).thenReturn(Optional.of(customerWithNullSaldo));
 
             // Act & Assert
@@ -1155,6 +1150,29 @@ class PackageRestServiceImplTest {
                     () -> packageRestService.confirmPayment(requestDTO)
             );
             assertTrue(exception.getMessage().contains("Insufficient balance"));
+        }
+
+        @Test
+        @DisplayName("Should throw exception when package does not belong to customer")
+        void confirmPayment_PackageNotBelongToCustomer_ThrowsException() {
+            // Arrange
+            String packageId = "PKG-001";
+            String differentUserId = UUID.randomUUID().toString();
+            Package pkg = createTestPackage(packageId, differentUserId, "Waiting for Payment");
+            pkg.setPrice(500000L);
+
+            ConfirmPaymentRequestDTO requestDTO = new ConfirmPaymentRequestDTO();
+            requestDTO.setServiceReferenceId(packageId);
+            requestDTO.setCustomerId(testCustomerUserId.toString()); // Different from package owner
+
+            when(packageDb.findByIdNotDeleted(packageId)).thenReturn(Optional.of(pkg));
+
+            // Act & Assert
+            IllegalArgumentException exception = assertThrows(
+                    IllegalArgumentException.class,
+                    () -> packageRestService.confirmPayment(requestDTO)
+            );
+            assertTrue(exception.getMessage().contains("does not belong to customer"));
         }
     }
 
