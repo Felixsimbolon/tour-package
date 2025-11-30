@@ -17,10 +17,10 @@ import io.jsonwebtoken.security.SignatureException;
 public class JwtUtils {
     private static final Logger logger = LoggerFactory.getLogger(JwtUtils.class);
  
-    @Value("${tour-package-be-2.app.jwtSecret}")
+    @Value("${tour-package-be.app.jwtSecret}")
     private String jwtSecret;
  
-    @Value("${tour-package-be-2.app.jwtExpirationMs}")
+    @Value("${tour-package-be.app.jwtExpirationMs}")
     private int jwtExpirationMs;
  
     public String generateJwtToken(String id, String username, String email, String name, String role) {
