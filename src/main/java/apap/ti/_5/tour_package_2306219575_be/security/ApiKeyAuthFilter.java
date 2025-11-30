@@ -17,7 +17,7 @@ import java.util.Collections;
 @Component
 public class ApiKeyAuthFilter extends OncePerRequestFilter {
 
-    @Value("${API_KEY}")
+    @Value("${tour-package-be.app.api.key:DEFAULT_API_KEY}")
     private String validApiKey;
 
     @Override

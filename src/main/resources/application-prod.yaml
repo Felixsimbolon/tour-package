@@ -12,12 +12,12 @@ spring:
             hibernate:
                 dialect: org.hibernate.dialect.PostgreSQLDialect
 
-tour-package-be-2:
+tour-package-be:
     app:
         jwtSecret: "${JWT_SECRET_KEY}"
         jwtExpirationMs: 86400000
         api: 
-            key: ${API_KEY}
+            key: ${API_KEY:BILLING_SERVICE_API_KEY_2024}
 
 # Swagger/OpenAPI Configuration
 springdoc:
