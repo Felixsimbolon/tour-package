@@ -116,12 +116,14 @@ public class AuthRestController {
             LoginJwtResponseDTO login = endUserRestService.login(request);
             
             // Set JWT token in HTTP-only cookie
+            // domain=.hafizmuh.site allows cookie sharing between fe and be subdomains
             ResponseCookie jwtCookie = ResponseCookie.from(JWT_COOKIE_NAME, login.getToken())
                     .httpOnly(true)  // Cannot be accessed by JavaScript (XSS protection)
-                    .secure(false)    // Set to true in production with HTTPS
+                    .secure(false)   // Set to true in production with HTTPS
                     .path("/")
                     .maxAge(COOKIE_MAX_AGE)
-                    .sameSite("Lax")  // CSRF protection, use "None" if cross-domain needed
+                    .sameSite("Lax") // CSRF protection
+                    .domain(".hafizmuh.site")  // Share cookie across all *.hafizmuh.site subdomains
                     .build();
             
             response.addHeader("Set-Cookie", jwtCookie.toString());
@@ -162,6 +164,7 @@ public class AuthRestController {
                     .path("/")
                     .maxAge(0)  // Expire immediately
                     .sameSite("Lax")
+                    .domain(".hafizmuh.site")  // Must match the domain used when setting cookie
                     .build();
             
             response.addHeader("Set-Cookie", jwtCookie.toString());
