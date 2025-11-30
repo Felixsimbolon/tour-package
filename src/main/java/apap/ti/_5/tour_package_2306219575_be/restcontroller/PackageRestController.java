@@ -316,6 +316,38 @@ public class PackageRestController {
     }
 
     /**
+     * PUBLIC ENDPOINT: Get All Packages
+     * No authentication required - for external services
+     * Returns all packages from database (not deleted)
+     */
+    @Operation(summary = "Get all packages (Public)", description = "Retrieve all packages without authentication - for external services")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Packages retrieved successfully"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
+    @GetMapping("/public/all")
+    public ResponseEntity<BaseResponseDTO<List<Package>>> getAllPackagesPublic() {
+        try {
+            List<Package> packages = packageRestService.getAllPackagesPublic();
+            
+            BaseResponseDTO<List<Package>> response = new BaseResponseDTO<>();
+            response.setStatus(HttpStatus.OK.value());
+            response.setMessage("Successfully retrieved all packages");
+            response.setData(packages);
+            response.setTimestamp(Date.from(LocalDateTime.now().atZone(ZoneId.systemDefault()).toInstant()));
+            
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            BaseResponseDTO<List<Package>> response = new BaseResponseDTO<>();
+            response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
+            response.setMessage("Failed to retrieve packages: " + e.getMessage());
+            response.setTimestamp(Date.from(LocalDateTime.now().atZone(ZoneId.systemDefault()).toInstant()));
+            
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    /**
      * Get Processed Packages by User ID - for external Billing microservice
      * Authentication: X-API-Key header (validated by ApiKeyAuthFilter)
      * Returns all packages that have been processed (have billId) for a specific user

@@ -93,6 +93,9 @@ public class WebSecurityConfig {
                 // Public endpoints - no authentication needed
                 .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/validate-token").permitAll()
                 
+                // Public package endpoint - no authentication needed (for external services)
+                .requestMatchers("/api/package/public/**").permitAll()
+                
                 // External service endpoints - authenticated via API Key
                 .requestMatchers(
                     "/api/package/payment/confirm", 

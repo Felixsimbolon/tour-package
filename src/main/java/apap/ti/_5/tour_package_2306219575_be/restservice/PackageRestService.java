@@ -22,4 +22,6 @@ public interface PackageRestService {
     Package confirmPayment(ConfirmPaymentRequestDTO requestDTO);
     // Get all processed packages for specific user (called by external Billing service)
     List<PackageResponseDTO> getProcessedPackagesByUserId(String userId);
+    // Public endpoint - get all packages without authentication
+    List<Package> getAllPackagesPublic();
 }

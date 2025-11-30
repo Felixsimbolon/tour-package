@@ -563,5 +563,10 @@ public class PackageRestServiceImpl implements PackageRestService {
         return dto;
     }
 
-   
+    @Override
+    @Transactional(readOnly = true)
+    public List<Package> getAllPackagesPublic() {
+        // Return all packages that are not deleted - no authentication needed
+        return packageDb.findAllNotDeleted();
+    }
 }
