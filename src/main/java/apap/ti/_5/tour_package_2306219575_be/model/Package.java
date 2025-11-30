@@ -1,5 +1,6 @@
 package apap.ti._5.tour_package_2306219575_be.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -46,6 +47,7 @@ public class Package {
     @Column(name = "bill_id")
     private UUID billId;
 
+    @JsonIgnore
     @OneToMany(mappedBy = "packageEntity", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Plan> listPlan;
 

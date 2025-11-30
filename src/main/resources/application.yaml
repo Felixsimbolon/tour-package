@@ -21,7 +21,7 @@ tour-package-be:
     jwtSecret: "tKUDHJlAOPnlEcUvgppGuFBEGiRxVrdtfzIu"
     jwtExpirationMs: 86400000
     api:
-        key: ${API_KEY:BILLING_SERVICE_API_KEY_2024}
+        key: ${API_KEY}
 
 # SpringDoc OpenAPI Configuration
 springdoc:

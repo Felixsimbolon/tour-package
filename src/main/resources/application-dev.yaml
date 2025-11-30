@@ -19,9 +19,9 @@ spring:
 server:
   port: 8081
 
-tour-package-be:
+tour-package-bE:
   app:
     jwtSecret: "tKUDHJlAOPnlEcUvgppGuFBEGiRxVrdtfzIu"
     jwtExpirationMs: 86400000
     api: 
-      key: ${API_KEY:BILLING_SERVICE_API_KEY_2024}
+      key: ${API_KEY}

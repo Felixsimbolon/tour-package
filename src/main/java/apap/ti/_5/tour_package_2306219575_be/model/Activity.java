@@ -1,5 +1,6 @@
 package apap.ti._5.tour_package_2306219575_be.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -56,6 +57,7 @@ public class Activity {
     @Builder.Default
     private Boolean isDeleted = false;
     
+    @JsonIgnore
     @OneToMany(mappedBy = "activity", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<OrderedQuantity> orderedQuantities;
 }
