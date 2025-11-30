@@ -10,9 +10,12 @@ import apap.ti._5.tour_package_2306219575_be.restservice.PlanRestService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import apap.ti._5.tour_package_2306219575_be.restdto.response.ErrorResponseDTO;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -39,9 +42,14 @@ public class PlanRestController {
 
     @Operation(summary = "Create a new plan", description = "Create a new plan for a package")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "201", description = "Plan created successfully"),
-        @ApiResponse(responseCode = "400", description = "Invalid request data"),
-        @ApiResponse(responseCode = "500", description = "Internal server error")
+        @ApiResponse(responseCode = "201", description = "Plan created successfully",
+            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
+        @ApiResponse(responseCode = "400", description = "Invalid request data",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "403", description = "Access denied",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @PostMapping("/package/{packageId}/plans/create")
@@ -77,9 +85,14 @@ public class PlanRestController {
 
     @Operation(summary = "Get plans by package ID", description = "Retrieve all plans for a specific package")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Plans retrieved successfully"),
-        @ApiResponse(responseCode = "404", description = "Package not found"),
-        @ApiResponse(responseCode = "500", description = "Internal server error")
+        @ApiResponse(responseCode = "200", description = "Plans retrieved successfully",
+            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
+        @ApiResponse(responseCode = "403", description = "Access denied",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "404", description = "Package not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @GetMapping("/package/{packageId}/plans")
@@ -114,9 +127,14 @@ public class PlanRestController {
 
     @Operation(summary = "Get plan by ID", description = "Retrieve plan details by plan ID")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Plan retrieved successfully"),
-        @ApiResponse(responseCode = "404", description = "Plan not found"),
-        @ApiResponse(responseCode = "500", description = "Internal server error")
+        @ApiResponse(responseCode = "200", description = "Plan retrieved successfully",
+            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
+        @ApiResponse(responseCode = "403", description = "Access denied",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "404", description = "Plan not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @GetMapping("/plans/{id}")
@@ -151,9 +169,14 @@ public class PlanRestController {
 
     @Operation(summary = "Get plan for editing", description = "Retrieve plan data for edit form")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Plan retrieved successfully"),
-        @ApiResponse(responseCode = "404", description = "Plan not found"),
-        @ApiResponse(responseCode = "500", description = "Internal server error")
+        @ApiResponse(responseCode = "200", description = "Plan retrieved successfully",
+            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
+        @ApiResponse(responseCode = "403", description = "Access denied",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "404", description = "Plan not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Tour Package Vendor','Customer')")
     @GetMapping("/plans/{id}/edit")
@@ -188,9 +211,14 @@ public class PlanRestController {
 
     @Operation(summary = "Update plan", description = "Update an existing plan")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Plan updated successfully"),
-        @ApiResponse(responseCode = "400", description = "Invalid request data"),
-        @ApiResponse(responseCode = "500", description = "Internal server error")
+        @ApiResponse(responseCode = "200", description = "Plan updated successfully",
+            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
+        @ApiResponse(responseCode = "400", description = "Invalid request data",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "403", description = "Access denied",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Tour Package Vendor','Customer')")
     @PutMapping("/plans/{id}/edit")
@@ -226,9 +254,14 @@ public class PlanRestController {
 
     @Operation(summary = "Delete plan", description = "Soft delete a plan")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Plan deleted successfully"),
-        @ApiResponse(responseCode = "400", description = "Invalid plan ID"),
-        @ApiResponse(responseCode = "500", description = "Internal server error")
+        @ApiResponse(responseCode = "200", description = "Plan deleted successfully",
+            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
+        @ApiResponse(responseCode = "400", description = "Invalid plan ID",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "403", description = "Access denied",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Tour Package Vendor','Customer')")
     @DeleteMapping("/plans/{id}/delete")
@@ -264,9 +297,14 @@ public class PlanRestController {
 
     @Operation(summary = "Get create plan form", description = "Retrieve form data for creating a new plan")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Form data retrieved successfully"),
-        @ApiResponse(responseCode = "400", description = "Invalid package ID or status"),
-        @ApiResponse(responseCode = "500", description = "Internal server error")
+        @ApiResponse(responseCode = "200", description = "Form data retrieved successfully",
+            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
+        @ApiResponse(responseCode = "400", description = "Invalid package ID or status",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "403", description = "Access denied",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor')")
     @GetMapping("/package/{packageId}/plans/create")

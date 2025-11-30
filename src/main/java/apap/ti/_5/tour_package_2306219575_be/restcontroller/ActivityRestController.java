@@ -3,6 +3,7 @@ package apap.ti._5.tour_package_2306219575_be.restcontroller;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.activity.CreateActivityRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.activity.UpdateActivityRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.BaseResponseDTO;
+import apap.ti._5.tour_package_2306219575_be.restdto.response.ErrorResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.activity.ActivityResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restservice.ActivityRestService;
 
@@ -39,9 +40,12 @@ public class ActivityRestController {
 
     @Operation(summary = "Get activities for a plan", description = "Retrieve all activities associated with a specific plan ID")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Activities retrieved successfully"),
-        @ApiResponse(responseCode = "400", description = "Invalid plan ID"),
-        @ApiResponse(responseCode = "500", description = "Internal server error")
+        @ApiResponse(responseCode = "200", description = "Activities retrieved successfully",
+            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
+        @ApiResponse(responseCode = "400", description = "Invalid plan ID",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     @GetMapping("/plan/{planId}")
     public ResponseEntity<BaseResponseDTO<List<ActivityResponseDTO>>> getActivitiesForPlan(
@@ -80,8 +84,12 @@ public class ActivityRestController {
 // Get ALL activities (no filter)
     @Operation(summary = "Get all activities", description = "Retrieve all activities with optional filters")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Activities retrieved successfully"),
-        @ApiResponse(responseCode = "500", description = "Internal server error")
+        @ApiResponse(responseCode = "200", description = "Activities retrieved successfully",
+            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
+        @ApiResponse(responseCode = "403", description = "Access denied",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor', 'Flight Airline', 'Accommodation Owner', 'Rental Vendor')")
     @GetMapping
@@ -122,9 +130,14 @@ public class ActivityRestController {
 
     @Operation(summary = "Create a new activity", description = "Create a new activity for tour packages")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "201", description = "Activity created successfully"),
-        @ApiResponse(responseCode = "400", description = "Invalid request data"),
-        @ApiResponse(responseCode = "500", description = "Internal server error")
+        @ApiResponse(responseCode = "201", description = "Activity created successfully",
+            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
+        @ApiResponse(responseCode = "400", description = "Invalid request data",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "403", description = "Access denied",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Tour Package Vendor', 'Flight Airline', 'Accommodation Owner', 'Rental Vendor')")
     @PostMapping("/create")
@@ -162,9 +175,14 @@ public class ActivityRestController {
     
     @Operation(summary = "Get activity by ID", description = "Retrieve a specific activity by its ID")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Activity retrieved successfully"),
-        @ApiResponse(responseCode = "404", description = "Activity not found"),
-        @ApiResponse(responseCode = "500", description = "Internal server error")
+        @ApiResponse(responseCode = "200", description = "Activity retrieved successfully",
+            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
+        @ApiResponse(responseCode = "403", description = "Access denied",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "404", description = "Activity not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Customer', 'Tour Package Vendor', 'Flight Airline', 'Accommodation Owner', 'Rental Vendor')")
     @GetMapping("/{id}")
@@ -201,9 +219,16 @@ public class ActivityRestController {
 
     @Operation(summary = "Update an activity", description = "Update an existing activity by its ID")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Activity updated successfully"),
-        @ApiResponse(responseCode = "400", description = "Invalid request data"),
-        @ApiResponse(responseCode = "500", description = "Internal server error")
+        @ApiResponse(responseCode = "200", description = "Activity updated successfully",
+            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
+        @ApiResponse(responseCode = "400", description = "Invalid request data",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "403", description = "Access denied",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "404", description = "Activity not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Tour Package Vendor', 'Flight Airline', 'Accommodation Owner', 'Rental Vendor')")
     @PutMapping("/{id}")
@@ -242,9 +267,14 @@ public class ActivityRestController {
 
     @Operation(summary = "Delete an activity", description = "Soft delete an activity by its ID")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Activity deleted successfully"),
-        @ApiResponse(responseCode = "400", description = "Invalid activity ID"),
-        @ApiResponse(responseCode = "500", description = "Internal server error")
+        @ApiResponse(responseCode = "200", description = "Activity deleted successfully",
+            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
+        @ApiResponse(responseCode = "400", description = "Invalid activity ID",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "403", description = "Access denied",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Tour Package Vendor', 'Flight Airline', 'Accommodation Owner', 'Rental Vendor')")
     @DeleteMapping("/{id}")

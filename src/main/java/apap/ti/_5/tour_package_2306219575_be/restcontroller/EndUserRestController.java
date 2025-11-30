@@ -8,6 +8,8 @@ import java.util.UUID;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,6 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.enduser.UpdateEndUserRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.request.enduser.SaldoUpdateRequestDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.BaseResponseDTO;
+import apap.ti._5.tour_package_2306219575_be.restdto.response.ErrorResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restdto.response.enduser.UserResponseDTO;
 import apap.ti._5.tour_package_2306219575_be.restservice.EndUserRestService;
 import apap.ti._5.tour_package_2306219575_be.security.jwt.JwtUserDetails;
@@ -45,9 +48,14 @@ public class EndUserRestController {
      */
     @Operation(summary = "Get all users", description = "Retrieve all users, optionally filtered by role (Superadmin only)")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Users retrieved successfully"),
-        @ApiResponse(responseCode = "400", description = "Invalid role"),
-        @ApiResponse(responseCode = "500", description = "Internal server error")
+        @ApiResponse(responseCode = "200", description = "Users retrieved successfully",
+            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
+        @ApiResponse(responseCode = "400", description = "Invalid role",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "403", description = "Access denied",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     @GetMapping("/all")
     @PreAuthorize("hasAuthority('Superadmin')")
@@ -84,9 +92,12 @@ public class EndUserRestController {
      */
     @Operation(summary = "Get user detail", description = "Retrieve user details by ID, username, or email")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "User retrieved successfully"),
-        @ApiResponse(responseCode = "404", description = "User not found"),
-        @ApiResponse(responseCode = "500", description = "Internal server error")
+        @ApiResponse(responseCode = "200", description = "User retrieved successfully",
+            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
+        @ApiResponse(responseCode = "404", description = "User not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     @GetMapping("/detail")
     public ResponseEntity<BaseResponseDTO<UserResponseDTO>> getUserDetail(
@@ -120,9 +131,14 @@ public class EndUserRestController {
      */
     @Operation(summary = "Get all customers", description = "Retrieve all customers, optionally filtered by search term (Superadmin and Vendors only)")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Customers retrieved successfully"),
-        @ApiResponse(responseCode = "400", description = "Invalid request"),
-        @ApiResponse(responseCode = "500", description = "Internal server error")
+        @ApiResponse(responseCode = "200", description = "Customers retrieved successfully",
+            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
+        @ApiResponse(responseCode = "400", description = "Invalid request",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "403", description = "Access denied",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     @GetMapping("/customers")
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Flight Airline', 'Accommodation Owner', 'Rental Vendor', 'Insurance Provider', 'Tour Package Vendor')")
@@ -163,10 +179,14 @@ public class EndUserRestController {
      */
     @Operation(summary = "Update user", description = "Update user information. Superadmin can update any user, others can only update themselves")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "User updated successfully"),
-        @ApiResponse(responseCode = "400", description = "Invalid request data or validation failed"),
-        @ApiResponse(responseCode = "403", description = "Access denied - not authorized to update this user"),
-        @ApiResponse(responseCode = "500", description = "Internal server error")
+        @ApiResponse(responseCode = "200", description = "User updated successfully",
+            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
+        @ApiResponse(responseCode = "400", description = "Invalid request data or validation failed",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "403", description = "Access denied - not authorized to update this user",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     @PutMapping("/{identifier}")
     public ResponseEntity<BaseResponseDTO<UserResponseDTO>> updateEndUser(
@@ -224,10 +244,14 @@ public class EndUserRestController {
      */
     @Operation(summary = "Top up saldo", description = "Add balance to customer's account (API_KEY protected)")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Saldo topped up successfully"),
-        @ApiResponse(responseCode = "400", description = "Invalid request data or user not found"),
-        @ApiResponse(responseCode = "401", description = "Unauthorized - Invalid API key"),
-        @ApiResponse(responseCode = "500", description = "Internal server error")
+        @ApiResponse(responseCode = "200", description = "Saldo topped up successfully",
+            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
+        @ApiResponse(responseCode = "400", description = "Invalid request data or user not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized - Invalid API key",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     @PostMapping("/topup")
     public ResponseEntity<BaseResponseDTO<UserResponseDTO>> topupSaldo(
@@ -275,10 +299,14 @@ public class EndUserRestController {
      */
     @Operation(summary = "Payment deduction", description = "Deduct balance from customer's account for payment (API_KEY protected)")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Payment processed successfully"),
-        @ApiResponse(responseCode = "400", description = "Invalid request, user not found, or insufficient balance"),
-        @ApiResponse(responseCode = "401", description = "Unauthorized - Invalid API key"),
-        @ApiResponse(responseCode = "500", description = "Internal server error")
+        @ApiResponse(responseCode = "200", description = "Payment processed successfully",
+            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
+        @ApiResponse(responseCode = "400", description = "Invalid request, user not found, or insufficient balance",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized - Invalid API key",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     @PostMapping("/payment")
     public ResponseEntity<BaseResponseDTO<UserResponseDTO>> paymentSaldo(

@@ -8,9 +8,12 @@ import apap.ti._5.tour_package_2306219575_be.restservice.StatisticsRestService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import apap.ti._5.tour_package_2306219575_be.restdto.response.ErrorResponseDTO;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -37,10 +40,14 @@ public class StatisticsRestController {
 
     @Operation(summary = "Get revenue statistics", description = "Get revenue statistics by year and optional month")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Statistics retrieved successfully"),
-        @ApiResponse(responseCode = "400", description = "Invalid month value"),
-        @ApiResponse(responseCode = "403", description = "Access denied"),
-        @ApiResponse(responseCode = "500", description = "Internal server error")
+        @ApiResponse(responseCode = "200", description = "Statistics retrieved successfully",
+            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
+        @ApiResponse(responseCode = "400", description = "Invalid month value",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "403", description = "Access denied",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Tour Package Vendor')")
     @GetMapping("/revenue")
@@ -82,8 +89,12 @@ public class StatisticsRestController {
     // New endpoint: Get yearly revenue breakdown by month
     @Operation(summary = "Get yearly revenue", description = "Retrieve yearly revenue breakdown by month")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Yearly revenue retrieved successfully"),
-        @ApiResponse(responseCode = "500", description = "Internal server error")
+        @ApiResponse(responseCode = "200", description = "Yearly revenue retrieved successfully",
+            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
+        @ApiResponse(responseCode = "403", description = "Access denied",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Tour Package Vendor')")
     @GetMapping("/revenue/yearly/{year}")
@@ -113,9 +124,14 @@ public class StatisticsRestController {
     // New endpoint: Get monthly revenue breakdown by activityType
     @Operation(summary = "Get monthly revenue", description = "Retrieve monthly revenue breakdown by activity type")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "Monthly revenue retrieved successfully"),
-        @ApiResponse(responseCode = "400", description = "Invalid month value"),
-        @ApiResponse(responseCode = "500", description = "Internal server error")
+        @ApiResponse(responseCode = "200", description = "Monthly revenue retrieved successfully",
+            content = @Content(schema = @Schema(implementation = BaseResponseDTO.class))),
+        @ApiResponse(responseCode = "400", description = "Invalid month value",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "403", description = "Access denied",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class))),
+        @ApiResponse(responseCode = "500", description = "Internal server error",
+            content = @Content(schema = @Schema(implementation = ErrorResponseDTO.class)))
     })
     @PreAuthorize("hasAnyAuthority('Superadmin', 'Tour Package Vendor')")
     @GetMapping("/revenue/monthly/{year}/{month}")
