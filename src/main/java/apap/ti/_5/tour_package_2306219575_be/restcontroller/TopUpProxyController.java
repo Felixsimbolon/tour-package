@@ -64,7 +64,7 @@ public class TopUpProxyController {
             HttpEntity<String> entity = new HttpEntity<>(headers);
             
             // Forward request to external API
-            String externalUrl = externalTopUpApiUrl + "/top-up/" + userId;
+            String externalUrl = externalTopUpApiUrl + "/top-up/customer/" + userId;
             
             ResponseEntity<Object> response = restTemplate.exchange(
                 externalUrl,
