@@ -17,7 +17,9 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @Service
@@ -114,6 +116,45 @@ public class ExternalApiService {
             System.err.println("[ExternalApiService] Error message: " + e.getMessage());
             e.printStackTrace();
             return null;
+        }
+    }
+
+    /**
+     * Get customer bills from billing service using JWT of current logged-in user.
+     * Calls GET /api/bill/customer endpoint.
+     * 
+     * @return List of BillResponseDTO for the current user, or empty list if error
+     */
+    public List<BillResponseDTO> getCustomerBills() {
+        try {
+            String url = billingServiceUrl + "/api/bill/customer";
+            HttpHeaders headers = createHeaders();
+
+            System.out.println("[ExternalApiService] Getting customer bills from: " + url);
+
+            HttpEntity<Void> entity = new HttpEntity<>(headers);
+
+            ResponseEntity<BaseResponseDTO<List<BillResponseDTO>>> response = restTemplate.exchange(
+                url,
+                HttpMethod.GET,
+                entity,
+                new ParameterizedTypeReference<BaseResponseDTO<List<BillResponseDTO>>>() {}
+            );
+
+            if (response.getBody() != null && response.getBody().getData() != null) {
+                List<BillResponseDTO> bills = response.getBody().getData();
+                System.out.println("[ExternalApiService] Successfully retrieved " + bills.size() + " bills");
+                return bills;
+            }
+
+            System.out.println("[ExternalApiService] No bills found or response body is null");
+            return new ArrayList<>();
+        } catch (Exception e) {
+            System.err.println("[ExternalApiService] ERROR getting customer bills");
+            System.err.println("[ExternalApiService] Error type: " + e.getClass().getName());
+            System.err.println("[ExternalApiService] Error message: " + e.getMessage());
+            // Return empty list instead of throwing - don't break getAllPackages if billing fails
+            return new ArrayList<>();
         }
     }
 }

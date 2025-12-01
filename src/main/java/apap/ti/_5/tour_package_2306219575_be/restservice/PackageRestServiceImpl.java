@@ -32,6 +32,8 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -112,7 +114,7 @@ public class PackageRestServiceImpl implements PackageRestService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public List<PackageResponseDTO> getAllPackages() {
         // Get current user from SecurityContext
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -139,9 +141,56 @@ public class PackageRestServiceImpl implements PackageRestService {
             throw new IllegalArgumentException("No packages found");
         }
         
+        // Sync payment status from billing service for current user
+        syncPaymentStatusFromBilling(packages, currentUserId);
+        
         return packages.stream()
                 .map(this::convertToPackageResponseDTO)
                 .collect(Collectors.toList());
+    }
+    
+    /**
+     * Sync payment status from billing service.
+     * Gets bills for current user and updates package status to "Payment Confirmed" if bill is PAID.
+     */
+    private void syncPaymentStatusFromBilling(List<Package> packages, String currentUserId) {
+        try {
+            // Get bills for current logged-in user from billing service
+            List<BillResponseDTO> bills = externalApiService.getCustomerBills();
+            
+            if (bills == null || bills.isEmpty()) {
+                System.out.println("[PackageRestServiceImpl] No bills found for user, skipping sync");
+                return;
+            }
+            
+            // Create a map of serviceReferenceId -> bill status for TourPackage bills that are PAID
+            Map<String, String> paidPackageIds = bills.stream()
+                    .filter(bill -> "TourPackage".equals(bill.getServiceName()))
+                    .filter(bill -> "PAID".equals(bill.getStatus()))
+                    .collect(Collectors.toMap(
+                            BillResponseDTO::getServiceReferenceId,
+                            BillResponseDTO::getStatus,
+                            (existing, replacement) -> existing // Keep first if duplicate
+                    ));
+            
+            System.out.println("[PackageRestServiceImpl] Found " + paidPackageIds.size() + " PAID TourPackage bills");
+            
+            // Update packages that are "Waiting for Payment" but bill is already PAID
+            for (Package pkg : packages) {
+                if ("Waiting for Payment".equals(pkg.getStatus()) && 
+                    paidPackageIds.containsKey(pkg.getId())) {
+                    
+                    System.out.println("[PackageRestServiceImpl] Syncing status for package: " + pkg.getId() + 
+                                     " from 'Waiting for Payment' to 'Payment Confirmed'");
+                    
+                    pkg.setStatus("Payment Confirmed");
+                    packageDb.save(pkg);
+                }
+            }
+        } catch (Exception e) {
+            // Log error but don't fail getAllPackages
+            System.err.println("[PackageRestServiceImpl] Error syncing payment status: " + e.getMessage());
+        }
     }
     
     /**
